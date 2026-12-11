@@ -70,9 +70,9 @@ Every email form composed by this component includes **Do you want to use existi
 
 Overrides live only in memory for the browser session. Switching letters keeps each letter's active source pair separate. Choosing No restores that letter's defaults. The main Reset button clears overrides and pasted text for all letters. Invalid XML or XSL leaves the previously applied pair intact. This question is part of the common form for future email letters; no duplication in each letter is needed.
 
-## Recommended and full metadata
+## Searchable variables
 
-The metadata section keeps the letter's curated `metadataTokens` as buttons under **Insert Variables**, including when replacement XML is applied. All discovered XML fields go in the **All metadata** dropdown instead of expanding into buttons. **Filter full list** searches field labels and XML paths; **Insert selected field** inserts at the saved editor selection. If a letter has no curated list, common bibliographic fields are recommended automatically. The full dropdown includes blank XML fields and refreshes with session XML; the recommendations remain stable.
+**Insert Variables** contains a search field, a visible list of XML fields, and **Insert selected variable**. There are no recommended insert buttons. Typing filters by field name or XML path, including blank XML fields. Enter in search focuses the matching list without submitting the letter. Choose a field and click the insert button, or press Enter in the list. Replacement XML rebuilds the list from that XML.
 
 ## Alma label bubbles
 
@@ -80,7 +80,7 @@ Alma markers such as `@@title@@` and `@@your_request@@` appear in the editing pa
 
 ## Value-only metadata
 
-Metadata buttons and bubbles show the field name, such as **Title**. Compiling a metadata insert emits only the XML value, without automatic blank-field guards or fallback branches. It adds no caption or colon. Authors can add ordinary text or a separate Alma label bubble (for example `@@title@@`) wherever a label is needed. This applies to Insert Variables buttons and the full metadata dropdown, including replacement XML.
+Metadata buttons and bubbles show the field name, such as **Title**. Compiling a metadata insert emits only the XML value, without automatic blank-field guards or fallback branches. It adds no caption or colon. Authors can add ordinary text or a separate Alma label bubble (for example `@@title@@`) wherever a label is needed. This applies to the searchable variable list, including replacement XML.
 
 ## Document Delivery editing
 
@@ -99,7 +99,7 @@ The sidebar now provides two immediate actions: **Insert IF condition** and **In
 
 **Clear message** in the formatting toolbar removes the entire editable body, including imported layout tables, metadata, labels, conditions, and choices. The header, footer, and setup answers are preserved. The empty document stays editable; Undo restores the whole previous message in one step, and Redo clears it again.
 
-Condition variable bubbles group the letter’s recommended metadata under **Frequently Used**, in the same order as the Insert Variables buttons. **All Variables** lists the remaining fields alphabetically. Field keys appear only once, and grouping does not change their paths or saved selection.
+Condition variable bubbles group the letter’s recommended metadata under **Frequently Used**, in the letter’s configured order. **All Variables** lists the remaining fields alphabetically. Field keys appear only once, and grouping does not change their paths or saved selection.
 
 Each conditional section has a visible **Remove condition**, **Remove choice**, **Remove IF branch**, **Remove OTHERWISE**, or **Remove repeat** action. Removal deletes that section and its message, leaving surrounding content and the header/footer intact. Undo restores the whole removed section. Removing OTHERWISE makes Add OTHERWISE available again. A choice with no remaining IF branches must receive another IF branch or be removed before generation.
 

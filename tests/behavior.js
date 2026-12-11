@@ -407,7 +407,7 @@ function validateEmailMetadata(generator) {
   const module = generator.window.letterModules[letterType];
   const markup = readQuestions(letterType);
   const buttons = controls(markup).filter(control => control.attributes['data-email-insert']);
-  const expectedTokens = [...Object.keys(module.metadataTokens), ...Object.keys(module.miscTokens), 'alma-logo', 'hosted-image', 'shipping-label', 'return-label', 'download-link-local', 'download-link-saml', 'download-link-cas', 'department-email', 'custom-link', 'barcode-item', 'barcode-external', 'barcode-internal', 'date-today-usa', 'date-today-europe', 'date-today-readable-usa', 'date-today-readable-europe'];
+  const expectedTokens = [...Object.keys(module.miscTokens), 'alma-logo', 'hosted-image', 'shipping-label', 'return-label', 'download-link-local', 'download-link-saml', 'download-link-cas', 'department-email', 'custom-link', 'barcode-item', 'barcode-external', 'barcode-internal', 'date-today-usa', 'date-today-europe', 'date-today-readable-usa', 'date-today-readable-europe'];
   assert.deepEqual(buttons.map(button => button.attributes['data-email-insert']), expectedTokens,
     'Each metadata and email link insertion option must have exactly one button');
   for (const [method, label] of [['local','Local/LDAP Download Link'],['saml','SAML Download Link'],['cas','CAS Download Link']]) {
@@ -419,8 +419,10 @@ function validateEmailMetadata(generator) {
     }
   }
 
-  assert.equal(buttons.find(button => button.attributes['data-email-insert'] === 'item-title').text, 'Title',
-    'The title insertion button must show only the field name');
+  const variableList = controls(markup).find(control => Object.hasOwn(control.attributes, 'data-email-metadata-field'));
+  assert.equal(variableList.attributes.size, '8', 'Matching variables are shown in a visible list');
+  assert(!markup.includes('email-recommended-metadata'), 'The variable picker must not include recommended buttons');
+  assert(variableList.options.find(option => option.attributes.value === 'item-title').text.startsWith('Title -'), 'The variable list shows field names and XML paths');
   for (const selected of ['local','saml','cas']) {
     for (const method of ['local','saml','cas']) {
       const fragment = `<xsl:if xmlns:xsl="http://www.w3.org/1999/XSL/Transform" test="notification_data/download_url_${method} != ''"><p>${method}</p></xsl:if>`;
@@ -447,8 +449,7 @@ function validateEmailMetadata(generator) {
       `${token}: insert the XML field directly without guards, fallback branches, or helper variables`);
     assert.equal((compiled.match(new RegExp(`<xsl:text>${module.metadataTokens[token].label}: </xsl:text>`, 'g')) || []).length, 0,
       `${token}: the generated email must not add a built-in label to the variable`);
-    assert.equal(buttons.find(button => button.attributes['data-email-insert'] === token).text,
-      module.metadataTokens[token].label, `${token}: the insertion name must match the value-only editor chip`);
+    assert(variableList.options.find(option => option.attributes.value === token).text.startsWith(module.metadataTokens[token].label + ' -'), `${token}: the XML variable is available in the searchable list`);
     assert.equal(module.validateState({ loginMethod: 'saml', departmentEmail: 'ill@example.edu', emailBody: JSON.stringify([{ token }]) }), null,
       `${token}: metadata chips must count as editable email content`);
   }

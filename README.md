@@ -4,6 +4,8 @@ A separate project based on the Letter Customizer, with **Document Delivery Noti
 
 ## Run locally
 
+Use the [online editor](https://resource-sharing-librarian.github.io/letter-rich-text-editor/), or run it locally:
+
 Run `npm start` in this folder, or run `start-editor.ps1`. Open http://localhost:8001/ . The original project's local server remains on port 8000. Set the `PORT` environment variable to use another port. No dependency installation is needed.
 
 ## Current workflow

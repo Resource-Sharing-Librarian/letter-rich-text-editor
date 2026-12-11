@@ -79,162 +79,9 @@
           },
           "controls": [
             {
-              "tag": "button",
-              "attributes": {
-                "data-email-insert": "item-title",
-                "title": "notification_data/phys_item_display/title or notification_data/resource_sharing_request/flat_d/title or notification_data/resource_sharing_request/title",
-                "type": "button"
-              },
-              "text": "Title"
-            },
-            {
-              "tag": "button",
-              "attributes": {
-                "data-email-insert": "author",
-                "title": "notification_data/resource_sharing_request/flat_d/author or notification_data/phys_item_display/author",
-                "type": "button"
-              },
-              "text": "Author"
-            },
-            {
-              "tag": "button",
-              "attributes": {
-                "data-email-insert": "journal-title",
-                "title": "notification_data/resource_sharing_request/flat_d/journal_title or notification_data/resource_sharing_request/journal_title",
-                "type": "button"
-              },
-              "text": "Journal Title"
-            },
-            {
-              "tag": "button",
-              "attributes": {
-                "data-email-insert": "year",
-                "title": "notification_data/resource_sharing_request/flat_d/year or notification_data/resource_sharing_request/flat_d/publication_date or notification_data/phys_item_display/publication_date",
-                "type": "button"
-              },
-              "text": "Year"
-            },
-            {
-              "tag": "button",
-              "attributes": {
-                "data-email-insert": "volume",
-                "title": "notification_data/resource_sharing_request/flat_d/volume or notification_data/phys_item_display/enum_a",
-                "type": "button"
-              },
-              "text": "Volume"
-            },
-            {
-              "tag": "button",
-              "attributes": {
-                "data-email-insert": "issue",
-                "title": "notification_data/resource_sharing_request/flat_d/issue or notification_data/phys_item_display/enum_b",
-                "type": "button"
-              },
-              "text": "Issue"
-            },
-            {
-              "tag": "button",
-              "attributes": {
-                "data-email-insert": "pages",
-                "title": "notification_data/resource_sharing_request/flat_d/pages or notification_data/resource_sharing_request/flat_d/pages_normalized",
-                "type": "button"
-              },
-              "text": "Pages"
-            },
-            {
-              "tag": "button",
-              "attributes": {
-                "data-email-insert": "chapter-title",
-                "title": "notification_data/resource_sharing_request/flat_d/chapter_title",
-                "type": "button"
-              },
-              "text": "Chapter Title"
-            },
-            {
-              "tag": "button",
-              "attributes": {
-                "data-email-insert": "chapter-author",
-                "title": "notification_data/resource_sharing_request/flat_d/chapter_author",
-                "type": "button"
-              },
-              "text": "Chapter Author"
-            },
-            {
-              "tag": "button",
-              "attributes": {
-                "data-email-insert": "publisher",
-                "title": "notification_data/resource_sharing_request/flat_d/publisher or notification_data/phys_item_display/publisher",
-                "type": "button"
-              },
-              "text": "Publisher"
-            },
-            {
-              "tag": "button",
-              "attributes": {
-                "data-email-insert": "publication-place",
-                "title": "notification_data/resource_sharing_request/flat_d/place_of_publication or notification_data/phys_item_display/publication_place",
-                "type": "button"
-              },
-              "text": "Place of Publication"
-            },
-            {
-              "tag": "button",
-              "attributes": {
-                "data-email-insert": "edition",
-                "title": "notification_data/resource_sharing_request/flat_d/edition or notification_data/phys_item_display/edition",
-                "type": "button"
-              },
-              "text": "Edition"
-            },
-            {
-              "tag": "button",
-              "attributes": {
-                "data-email-insert": "isbn",
-                "title": "notification_data/resource_sharing_request/flat_d/isbn or notification_data/phys_item_display/isbn",
-                "type": "button"
-              },
-              "text": "ISBN"
-            },
-            {
-              "tag": "button",
-              "attributes": {
-                "data-email-insert": "issn",
-                "title": "notification_data/resource_sharing_request/flat_d/issn or notification_data/phys_item_display/issn",
-                "type": "button"
-              },
-              "text": "ISSN"
-            },
-            {
-              "tag": "button",
-              "attributes": {
-                "data-email-insert": "doi",
-                "title": "notification_data/resource_sharing_request/flat_d/doi",
-                "type": "button"
-              },
-              "text": "DOI"
-            },
-            {
-              "tag": "button",
-              "attributes": {
-                "data-email-insert": "oclc-number",
-                "title": "notification_data/resource_sharing_request/flat_d/oclc_number",
-                "type": "button"
-              },
-              "text": "OCLC Number"
-            },
-            {
-              "tag": "button",
-              "attributes": {
-                "data-email-insert": "material-type",
-                "title": "notification_data/resource_sharing_request/flat_d/material_type or notification_data/phys_item_display/material_type",
-                "type": "button"
-              },
-              "text": "Material Type"
-            },
-            {
               "tag": "input",
               "attributes": {
-                "aria-label": "Filter all metadata fields",
+                "aria-label": "Search variables",
                 "data-email-field-search": true,
                 "placeholder": "Search name or XML path",
                 "type": "search"
@@ -243,114 +90,132 @@
             {
               "tag": "select",
               "attributes": {
-                "aria-label": "All metadata fields",
-                "data-email-metadata-field": true
+                "aria-label": "Matching variables",
+                "data-email-metadata-field": true,
+                "size": "8"
               },
               "options": [
                 {
                   "attributes": {
                     "value": ""
                   },
-                  "text": "Select a metadata field"
+                  "text": "Select a variable"
                 },
                 {
                   "attributes": {
+                    "title": "notification_data/resource_sharing_request/flat_d/author or notification_data/phys_item_display/author",
                     "value": "author"
                   },
                   "text": "Author - notification_data/resource_sharing_request/flat_d/author or notification_data/phys_item_display/author"
                 },
                 {
                   "attributes": {
+                    "title": "notification_data/resource_sharing_request/flat_d/chapter_author",
                     "value": "chapter-author"
                   },
                   "text": "Chapter Author - notification_data/resource_sharing_request/flat_d/chapter_author"
                 },
                 {
                   "attributes": {
+                    "title": "notification_data/resource_sharing_request/flat_d/chapter_title",
                     "value": "chapter-title"
                   },
                   "text": "Chapter Title - notification_data/resource_sharing_request/flat_d/chapter_title"
                 },
                 {
                   "attributes": {
+                    "title": "notification_data/resource_sharing_request/flat_d/doi",
                     "value": "doi"
                   },
                   "text": "DOI - notification_data/resource_sharing_request/flat_d/doi"
                 },
                 {
                   "attributes": {
+                    "title": "notification_data/resource_sharing_request/flat_d/edition or notification_data/phys_item_display/edition",
                     "value": "edition"
                   },
                   "text": "Edition - notification_data/resource_sharing_request/flat_d/edition or notification_data/phys_item_display/edition"
                 },
                 {
                   "attributes": {
+                    "title": "notification_data/resource_sharing_request/flat_d/isbn or notification_data/phys_item_display/isbn",
                     "value": "isbn"
                   },
                   "text": "ISBN - notification_data/resource_sharing_request/flat_d/isbn or notification_data/phys_item_display/isbn"
                 },
                 {
                   "attributes": {
+                    "title": "notification_data/resource_sharing_request/flat_d/issn or notification_data/phys_item_display/issn",
                     "value": "issn"
                   },
                   "text": "ISSN - notification_data/resource_sharing_request/flat_d/issn or notification_data/phys_item_display/issn"
                 },
                 {
                   "attributes": {
+                    "title": "notification_data/resource_sharing_request/flat_d/issue or notification_data/phys_item_display/enum_b",
                     "value": "issue"
                   },
                   "text": "Issue - notification_data/resource_sharing_request/flat_d/issue or notification_data/phys_item_display/enum_b"
                 },
                 {
                   "attributes": {
+                    "title": "notification_data/resource_sharing_request/flat_d/journal_title or notification_data/resource_sharing_request/journal_title",
                     "value": "journal-title"
                   },
                   "text": "Journal Title - notification_data/resource_sharing_request/flat_d/journal_title or notification_data/resource_sharing_request/journal_title"
                 },
                 {
                   "attributes": {
+                    "title": "notification_data/resource_sharing_request/flat_d/material_type or notification_data/phys_item_display/material_type",
                     "value": "material-type"
                   },
                   "text": "Material Type - notification_data/resource_sharing_request/flat_d/material_type or notification_data/phys_item_display/material_type"
                 },
                 {
                   "attributes": {
+                    "title": "notification_data/resource_sharing_request/flat_d/oclc_number",
                     "value": "oclc-number"
                   },
                   "text": "OCLC Number - notification_data/resource_sharing_request/flat_d/oclc_number"
                 },
                 {
                   "attributes": {
+                    "title": "notification_data/resource_sharing_request/flat_d/pages or notification_data/resource_sharing_request/flat_d/pages_normalized",
                     "value": "pages"
                   },
                   "text": "Pages - notification_data/resource_sharing_request/flat_d/pages or notification_data/resource_sharing_request/flat_d/pages_normalized"
                 },
                 {
                   "attributes": {
+                    "title": "notification_data/resource_sharing_request/flat_d/place_of_publication or notification_data/phys_item_display/publication_place",
                     "value": "publication-place"
                   },
                   "text": "Place of Publication - notification_data/resource_sharing_request/flat_d/place_of_publication or notification_data/phys_item_display/publication_place"
                 },
                 {
                   "attributes": {
+                    "title": "notification_data/resource_sharing_request/flat_d/publisher or notification_data/phys_item_display/publisher",
                     "value": "publisher"
                   },
                   "text": "Publisher - notification_data/resource_sharing_request/flat_d/publisher or notification_data/phys_item_display/publisher"
                 },
                 {
                   "attributes": {
+                    "title": "notification_data/phys_item_display/title or notification_data/resource_sharing_request/flat_d/title or notification_data/resource_sharing_request/title",
                     "value": "item-title"
                   },
                   "text": "Title - notification_data/phys_item_display/title or notification_data/resource_sharing_request/flat_d/title or notification_data/resource_sharing_request/title"
                 },
                 {
                   "attributes": {
+                    "title": "notification_data/resource_sharing_request/flat_d/volume or notification_data/phys_item_display/enum_a",
                     "value": "volume"
                   },
                   "text": "Volume - notification_data/resource_sharing_request/flat_d/volume or notification_data/phys_item_display/enum_a"
                 },
                 {
                   "attributes": {
+                    "title": "notification_data/resource_sharing_request/flat_d/year or notification_data/resource_sharing_request/flat_d/publication_date or notification_data/phys_item_display/publication_date",
                     "value": "year"
                   },
                   "text": "Year - notification_data/resource_sharing_request/flat_d/year or notification_data/resource_sharing_request/flat_d/publication_date or notification_data/phys_item_display/publication_date"
@@ -364,7 +229,7 @@
                 "disabled": true,
                 "type": "button"
               },
-              "text": "Insert selected field"
+              "text": "Insert selected variable"
             },
             {
               "tag": "button",
@@ -1010,7 +875,7 @@
               "text": ""
             }
           ],
-          "markupHash": "6cbf8ca23ba41f9c83a25337a40a7ae5de36b40f32d12f4db285f9a38a2025d1"
+          "markupHash": "e5032fca70fab8fa8c338e624aedf414244f160c39c6f19d997bb589ccdc1a60"
         }
       ],
       "previewButtons": [

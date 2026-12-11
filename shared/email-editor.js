@@ -489,7 +489,7 @@
   function metadataOptions(query = '', keys = availableMetadataKeys || Object.keys(metadataTokens)) {
     const matches = keys.filter(key => (metadataTokens[key].label + ' ' + metadataTokens[key].paths.join(' ')).toLowerCase().includes(query.toLowerCase()));
     matches.sort((left,right) => (metadataTokens[left].label + metadataTokens[left].paths[0]).localeCompare(metadataTokens[right].label + metadataTokens[right].paths[0]));
-    return '<option value="">' + (matches.length ? 'Select a metadata field' : 'No matching fields') + '</option>' + matches.map(key => '<option value="' + key + '">' + escapeXml(metadataTokens[key].label + ' - ' + metadataTokens[key].paths.join(' or ')) + '</option>').join('');
+    return '<option value="">' + (matches.length ? 'Select a variable' : 'No matching variables') + '</option>' + matches.map(key => '<option value="' + key + '" title="' + escapeXml(metadataTokens[key].paths.join(' or ')) + '">' + escapeXml(metadataTokens[key].label + ' - ' + metadataTokens[key].paths.join(' or ')) + '</option>').join('');
   }
 
   function conditionVariableOptions() {
@@ -549,10 +549,10 @@
   }
 
   function metadataTools() {
-    return '<h3 class="email-tools-heading">Insert Variables</h3><div class="email-recommended-metadata">' + recommendedMetadata().map(token => '<button type="button" data-email-insert="' + token + '" title="' + escapeXml(metadataTokens[token].paths.join(' or ')) + '">' + escapeXml(tokenLabels[token]) + '</button>').join('') + '</div>'
-      + '<div class="email-all-metadata"><label>Filter full list<input type="search" data-email-field-search aria-label="Filter all metadata fields" placeholder="Search name or XML path"></label>'
-      + '<label>All metadata<select data-email-metadata-field aria-label="All metadata fields">' + metadataOptions() + '</select></label>'
-      + '<button type="button" data-email-insert-selected disabled>Insert selected field</button></div>';
+    return '<h3 class="email-tools-heading">Insert Variables</h3>'
+      + '<div class="email-all-metadata"><label>Search variables<input type="search" data-email-field-search aria-label="Search variables" placeholder="Search name or XML path"></label>'
+      + '<label>Matching variables<select size="8" data-email-metadata-field aria-label="Matching variables">' + metadataOptions() + '</select></label>'
+      + '<button type="button" data-email-insert-selected disabled>Insert selected variable</button></div>';
   }
 
   function templateOmissions(value) {
@@ -847,13 +847,31 @@
       panel.hidden = !panel.hidden;
       button.setAttribute('aria-expanded', String(!panel.hidden));
     });
-    group.addEventListener('input', event => {
-      if (!event.target.matches('[data-email-field-search]')) return;
+    function filterVariables(query) {
       const select = group.querySelector('[data-email-metadata-field]');
       const previous = select.value;
-      select.innerHTML = metadataOptions(event.target.value.trim());
+      select.innerHTML = metadataOptions(query.trim());
       if (Array.from(select.options).some(option => option.value === previous)) select.value = previous;
       group.querySelector('[data-email-insert-selected]').disabled = !select.value;
+      return select;
+    }
+    group.addEventListener('input', event => {
+      if (event.target.matches('[data-email-field-search]')) filterVariables(event.target.value);
+    });
+    group.addEventListener('keydown', event => {
+      if (event.key !== 'Enter' || event.isComposing) return;
+      if (event.target.matches('[data-email-field-search]')) {
+        event.preventDefault();
+        event.stopPropagation();
+        const select = filterVariables(event.target.value);
+        if (!select.value && select.options.length > 1) select.selectedIndex = 1;
+        group.querySelector('[data-email-insert-selected]').disabled = !select.value;
+        select.focus();
+      } else if (event.target.matches('[data-email-metadata-field]')) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (event.target.value) group.querySelector('[data-email-insert-selected]').click();
+      }
     });
     group.addEventListener('change', event => {
       if (event.target.matches('[data-email-metadata-field]')) group.querySelector('[data-email-insert-selected]').disabled = !event.target.value;
