@@ -1,0 +1,57 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Upload editor checks</title>
+<link rel="stylesheet" href="../styles.css">
+<h1>Upload editor checks</h1><pre id="result">Running…</pre>
+<form id="workspace"><select name="letterType"><option value="upload-xsl-xml">Upload XSL and XML</option></select><div id="questions"></div><button id="submit-button" type="button">Submit</button></form>
+<script src="../shared/email-editor.js"></script><script src="../letters/upload-xsl-xml/letter-module.js"></script>
+<script>
+(async()=>{
+  let checks=0;
+  const assert=(value,message)=>{if(!value)throw new Error(message);checks++;};
+  try {
+    const module=window.letterModules['upload-xsl-xml'];
+    const read=async file=>{const result=await fetch(new URL(file,location.origin+'/'),{cache:'no-store'});if(!result.ok)throw new Error(file);return result.text();};
+    await module.prepareEditorAssets({loadText:read,templateFile:module.definition.templateFile,sampleFile:module.previewSamples['uploaded-xml'].file});
+    const mount=document.getElementById('questions');
+    mount.innerHTML=module.composeQuestions(await read('./letters/upload-xsl-xml/questions.html'),await read('./shared/email-editor.html')).replace('<template data-letter-questions>','').replace('</template>','');
+    module.initializeQuestions(mount);
+    const step=mount.querySelector('[data-email-editor-step]'), question=mount.querySelector('[data-email-source-question]');
+    const xslInput=question.querySelector('[data-email-existing-xsl]'),xmlInput=question.querySelector('[data-email-existing-xml]');
+    const field=mount.querySelector('[name="emailBody"]'),pane=mount.querySelector('.email-message-editor');
+    assert(step.hidden,'The upload editor starts hidden');
+    module.handleFormSubmit();
+    assert(step.hidden && !question.querySelector('[data-email-source-error]').hidden,'Both sources are required');
+    const source='<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0"><xsl:template name="head"><div>Uploaded header</div></xsl:template><xsl:template match="/"><html><body><xsl:call-template name="head"/><div class="messageBody"><p>Uploaded message</p><p><xsl:value-of select="notification_data/title"/></p></div></body></html></xsl:template></xsl:stylesheet>';
+    const sample='<notification_data><title>Uploaded Book</title><due_date>01/15/2027</due_date></notification_data>';
+    async function selectFile(kind,content,name) {
+      const picker=question.querySelector('[data-email-source-file="'+kind+'"]');
+      const transfer=new DataTransfer();transfer.items.add(new File([content],name,{type:'text/plain'}));picker.files=transfer.files;
+      picker.dispatchEvent(new Event('change',{bubbles:true}));
+      const deadline=Date.now()+3000;
+      while(Number(question.dataset.emailFilesPending||0)){if(Date.now()>deadline)throw new Error('File read timed out');await new Promise(resolve=>setTimeout(resolve,0));}
+    }
+    await selectFile('xsl',source,'example.xsl');await selectFile('xml',sample,'example.xml');
+    assert(xslInput.value===source && xmlInput.value===sample,'File uploads populate the editable source boxes');
+    assert(step.hidden,'Loading files still waits for Submit');
+    module.handleFormSubmit();
+    assert(!step.hidden && pane.textContent.includes('Uploaded message'),'Submit imports the uploaded message');
+    assert(module.getUnchangedTemplate({emailBody:field.value})===source,'An unchanged upload exports its original XSL');
+    assert(Object.values(module.metadataTokens).some(item=>item.paths.includes('notification_data/due_date')),'The XML controls the variable options');
+    pane.querySelector('p').textContent='Edited uploaded message';pane.dispatchEvent(new Event('input',{bubbles:true}));
+    const edited=module.applyTemplateReplacements(source,{emailBody:field.value});
+    assert(edited.includes('Edited uploaded message') && edited.includes('notification_data/title') && !edited.includes('Uploaded Book'),'Edits retain XML variables instead of embedding sample values');
+    assert(edited.includes('Uploaded header'),'User-defined templates stay in the exported XSL');
+    const preview=module.buildFallbackPreview(sample,{emailBody:field.value},edited);
+    assert(preview.includes('Uploaded Book') && preview.includes('Edited uploaded message'),'The preview evaluates uploaded XML');
+    mount.querySelector('[data-email-alma-default]').click();
+    assert(pane.textContent.includes('Uploaded message') && !pane.textContent.includes('Edited uploaded message'),'Restore Uploaded XSL restores the user source');
+    xslInput.value='<broken>';xslInput.dispatchEvent(new Event('input',{bubbles:true}));module.handleFormSubmit();
+    assert(step.hidden && module.getSessionTemplate()===source && !question.querySelector('[data-email-source-error]').hidden,'Invalid replacement sources leave the applied upload intact');
+    xslInput.value=source;xmlInput.value='<notification_data><new_field>New data</new_field></notification_data>';xslInput.dispatchEvent(new Event('input',{bubbles:true}));module.handleFormSubmit();
+    assert(!step.hidden && !Object.values(module.metadataTokens).some(item=>item.paths.includes('notification_data/due_date')),'Replacement XML removes variables from the previous XML');
+    module.resetQuestions({restoreSources:true});
+    assert(step.hidden && !module.getSessionTemplate() && !module.getSessionSampleXml() && !xslInput.value && !xmlInput.value,'Reset clears the uploads and closes the editor');
+    assert(Array.from(question.querySelectorAll('input[type="file"]')).every(input=>!input.files.length),'Reset clears file selections');
+    document.getElementById('result').textContent='Passed '+checks+' upload editor checks.';
+  } catch(error){document.getElementById('result').textContent='FAILED after '+checks+' checks: '+error.message;console.error(error);}
+})();
+</script></html>

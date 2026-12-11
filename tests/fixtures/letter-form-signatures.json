@@ -1,0 +1,1031 @@
+{
+  "description": "Document Delivery form baseline for Letter Rich Text Editor.",
+  "letters": {
+    "document-delivery-notification-letter": {
+      "questions": [
+        {
+          "tag": "div",
+          "attributes": {
+            "class": "field field-wide email-source-question",
+            "data-email-source-question": true,
+            "data-letter-question": "document-delivery-notification-letter"
+          },
+          "controls": [
+            {
+              "tag": "select",
+              "attributes": {
+                "aria-controls": "document-delivery-notification-letter--source-inputs",
+                "aria-expanded": "false",
+                "aria-label": "Do you want to use existing XSL and XML?",
+                "data-email-use-sources": true,
+                "name": "useExistingSources",
+                "required": true
+              },
+              "options": [
+                {
+                  "attributes": {
+                    "selected": true,
+                    "value": "no"
+                  },
+                  "text": "No"
+                },
+                {
+                  "attributes": {
+                    "value": "yes"
+                  },
+                  "text": "Yes"
+                }
+              ]
+            },
+            {
+              "tag": "textarea",
+              "attributes": {
+                "aria-label": "Existing XSL",
+                "data-email-existing-xsl": true,
+                "name": "existingXsl",
+                "rows": "9",
+                "spellcheck": "false"
+              },
+              "text": ""
+            },
+            {
+              "tag": "textarea",
+              "attributes": {
+                "aria-label": "Existing XML",
+                "data-email-existing-xml": true,
+                "name": "existingXml",
+                "rows": "9",
+                "spellcheck": "false"
+              },
+              "text": ""
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "class": "button secondary",
+                "data-email-apply-sources": true,
+                "type": "button"
+              },
+              "text": "Apply sources"
+            }
+          ],
+          "markupHash": "de26b395e88ccab0cf66ab091cfdda39b7f3f181b6db44046c6875bca0f082ec"
+        },
+        {
+          "tag": "fieldset",
+          "attributes": {
+            "class": "field email-message-field field-wide",
+            "data-letter-question": "document-delivery-notification-letter"
+          },
+          "controls": [
+            {
+              "tag": "button",
+              "attributes": {
+                "data-email-insert": "item-title",
+                "title": "notification_data/phys_item_display/title or notification_data/resource_sharing_request/flat_d/title or notification_data/resource_sharing_request/title",
+                "type": "button"
+              },
+              "text": "Title"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "data-email-insert": "author",
+                "title": "notification_data/resource_sharing_request/flat_d/author or notification_data/phys_item_display/author",
+                "type": "button"
+              },
+              "text": "Author"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "data-email-insert": "journal-title",
+                "title": "notification_data/resource_sharing_request/flat_d/journal_title or notification_data/resource_sharing_request/journal_title",
+                "type": "button"
+              },
+              "text": "Journal Title"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "data-email-insert": "year",
+                "title": "notification_data/resource_sharing_request/flat_d/year or notification_data/resource_sharing_request/flat_d/publication_date or notification_data/phys_item_display/publication_date",
+                "type": "button"
+              },
+              "text": "Year"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "data-email-insert": "volume",
+                "title": "notification_data/resource_sharing_request/flat_d/volume or notification_data/phys_item_display/enum_a",
+                "type": "button"
+              },
+              "text": "Volume"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "data-email-insert": "issue",
+                "title": "notification_data/resource_sharing_request/flat_d/issue or notification_data/phys_item_display/enum_b",
+                "type": "button"
+              },
+              "text": "Issue"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "data-email-insert": "pages",
+                "title": "notification_data/resource_sharing_request/flat_d/pages or notification_data/resource_sharing_request/flat_d/pages_normalized",
+                "type": "button"
+              },
+              "text": "Pages"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "data-email-insert": "chapter-title",
+                "title": "notification_data/resource_sharing_request/flat_d/chapter_title",
+                "type": "button"
+              },
+              "text": "Chapter Title"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "data-email-insert": "chapter-author",
+                "title": "notification_data/resource_sharing_request/flat_d/chapter_author",
+                "type": "button"
+              },
+              "text": "Chapter Author"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "data-email-insert": "publisher",
+                "title": "notification_data/resource_sharing_request/flat_d/publisher or notification_data/phys_item_display/publisher",
+                "type": "button"
+              },
+              "text": "Publisher"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "data-email-insert": "publication-place",
+                "title": "notification_data/resource_sharing_request/flat_d/place_of_publication or notification_data/phys_item_display/publication_place",
+                "type": "button"
+              },
+              "text": "Place of Publication"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "data-email-insert": "edition",
+                "title": "notification_data/resource_sharing_request/flat_d/edition or notification_data/phys_item_display/edition",
+                "type": "button"
+              },
+              "text": "Edition"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "data-email-insert": "isbn",
+                "title": "notification_data/resource_sharing_request/flat_d/isbn or notification_data/phys_item_display/isbn",
+                "type": "button"
+              },
+              "text": "ISBN"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "data-email-insert": "issn",
+                "title": "notification_data/resource_sharing_request/flat_d/issn or notification_data/phys_item_display/issn",
+                "type": "button"
+              },
+              "text": "ISSN"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "data-email-insert": "doi",
+                "title": "notification_data/resource_sharing_request/flat_d/doi",
+                "type": "button"
+              },
+              "text": "DOI"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "data-email-insert": "oclc-number",
+                "title": "notification_data/resource_sharing_request/flat_d/oclc_number",
+                "type": "button"
+              },
+              "text": "OCLC Number"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "data-email-insert": "material-type",
+                "title": "notification_data/resource_sharing_request/flat_d/material_type or notification_data/phys_item_display/material_type",
+                "type": "button"
+              },
+              "text": "Material Type"
+            },
+            {
+              "tag": "input",
+              "attributes": {
+                "aria-label": "Filter all metadata fields",
+                "data-email-field-search": true,
+                "placeholder": "Search name or XML path",
+                "type": "search"
+              }
+            },
+            {
+              "tag": "select",
+              "attributes": {
+                "aria-label": "All metadata fields",
+                "data-email-metadata-field": true
+              },
+              "options": [
+                {
+                  "attributes": {
+                    "value": ""
+                  },
+                  "text": "Select a metadata field"
+                },
+                {
+                  "attributes": {
+                    "value": "author"
+                  },
+                  "text": "Author - notification_data/resource_sharing_request/flat_d/author or notification_data/phys_item_display/author"
+                },
+                {
+                  "attributes": {
+                    "value": "chapter-author"
+                  },
+                  "text": "Chapter Author - notification_data/resource_sharing_request/flat_d/chapter_author"
+                },
+                {
+                  "attributes": {
+                    "value": "chapter-title"
+                  },
+                  "text": "Chapter Title - notification_data/resource_sharing_request/flat_d/chapter_title"
+                },
+                {
+                  "attributes": {
+                    "value": "doi"
+                  },
+                  "text": "DOI - notification_data/resource_sharing_request/flat_d/doi"
+                },
+                {
+                  "attributes": {
+                    "value": "edition"
+                  },
+                  "text": "Edition - notification_data/resource_sharing_request/flat_d/edition or notification_data/phys_item_display/edition"
+                },
+                {
+                  "attributes": {
+                    "value": "isbn"
+                  },
+                  "text": "ISBN - notification_data/resource_sharing_request/flat_d/isbn or notification_data/phys_item_display/isbn"
+                },
+                {
+                  "attributes": {
+                    "value": "issn"
+                  },
+                  "text": "ISSN - notification_data/resource_sharing_request/flat_d/issn or notification_data/phys_item_display/issn"
+                },
+                {
+                  "attributes": {
+                    "value": "issue"
+                  },
+                  "text": "Issue - notification_data/resource_sharing_request/flat_d/issue or notification_data/phys_item_display/enum_b"
+                },
+                {
+                  "attributes": {
+                    "value": "journal-title"
+                  },
+                  "text": "Journal Title - notification_data/resource_sharing_request/flat_d/journal_title or notification_data/resource_sharing_request/journal_title"
+                },
+                {
+                  "attributes": {
+                    "value": "material-type"
+                  },
+                  "text": "Material Type - notification_data/resource_sharing_request/flat_d/material_type or notification_data/phys_item_display/material_type"
+                },
+                {
+                  "attributes": {
+                    "value": "oclc-number"
+                  },
+                  "text": "OCLC Number - notification_data/resource_sharing_request/flat_d/oclc_number"
+                },
+                {
+                  "attributes": {
+                    "value": "pages"
+                  },
+                  "text": "Pages - notification_data/resource_sharing_request/flat_d/pages or notification_data/resource_sharing_request/flat_d/pages_normalized"
+                },
+                {
+                  "attributes": {
+                    "value": "publication-place"
+                  },
+                  "text": "Place of Publication - notification_data/resource_sharing_request/flat_d/place_of_publication or notification_data/phys_item_display/publication_place"
+                },
+                {
+                  "attributes": {
+                    "value": "publisher"
+                  },
+                  "text": "Publisher - notification_data/resource_sharing_request/flat_d/publisher or notification_data/phys_item_display/publisher"
+                },
+                {
+                  "attributes": {
+                    "value": "item-title"
+                  },
+                  "text": "Title - notification_data/phys_item_display/title or notification_data/resource_sharing_request/flat_d/title or notification_data/resource_sharing_request/title"
+                },
+                {
+                  "attributes": {
+                    "value": "volume"
+                  },
+                  "text": "Volume - notification_data/resource_sharing_request/flat_d/volume or notification_data/phys_item_display/enum_a"
+                },
+                {
+                  "attributes": {
+                    "value": "year"
+                  },
+                  "text": "Year - notification_data/resource_sharing_request/flat_d/year or notification_data/resource_sharing_request/flat_d/publication_date or notification_data/phys_item_display/publication_date"
+                }
+              ]
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "data-email-insert-selected": true,
+                "disabled": true,
+                "type": "button"
+              },
+              "text": "Insert selected field"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "data-email-insert": "patron-first-name",
+                "title": "notification_data/user_for_printing/first_name or notification_data/receivers/receiver[1]/user/first_name",
+                "type": "button"
+              },
+              "text": "Patron First Name"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "data-email-insert": "patron-last-name",
+                "title": "notification_data/user_for_printing/last_name or notification_data/receivers/receiver[1]/user/last_name",
+                "type": "button"
+              },
+              "text": "Patron Last Name"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "data-email-insert": "alma-logo",
+                "title": "",
+                "type": "button"
+              },
+              "text": "Logo"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "data-email-insert": "hosted-image",
+                "title": "",
+                "type": "button"
+              },
+              "text": "Image"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "data-email-insert": "shipping-label",
+                "title": "",
+                "type": "button"
+              },
+              "text": "Shipping Label"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "data-email-insert": "return-label",
+                "title": "",
+                "type": "button"
+              },
+              "text": "Return Label"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "data-email-insert": "download-link-local",
+                "title": "",
+                "type": "button"
+              },
+              "text": "Local/LDAP Download Link"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "data-email-insert": "download-link-saml",
+                "title": "",
+                "type": "button"
+              },
+              "text": "SAML Download Link"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "data-email-insert": "download-link-cas",
+                "title": "",
+                "type": "button"
+              },
+              "text": "CAS Download Link"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "data-email-insert": "department-email",
+                "title": "",
+                "type": "button"
+              },
+              "text": "Email"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "data-email-insert": "custom-link",
+                "title": "",
+                "type": "button"
+              },
+              "text": "Link"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "data-email-add-condition": "if",
+                "type": "button"
+              },
+              "text": "Insert IF condition"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "data-email-add-condition": "choose",
+                "type": "button"
+              },
+              "text": "Insert Choose / Otherwise"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "data-email-insert": "barcode-item",
+                "title": "",
+                "type": "button"
+              },
+              "text": "Item Barcode"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "data-email-insert": "barcode-external",
+                "title": "",
+                "type": "button"
+              },
+              "text": "External ID"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "data-email-insert": "barcode-internal",
+                "title": "",
+                "type": "button"
+              },
+              "text": "Internal ID"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "data-email-insert": "date-today-usa",
+                "title": "",
+                "type": "button"
+              },
+              "text": "Today&apos;s Date (USA numeric)"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "data-email-insert": "date-today-europe",
+                "title": "",
+                "type": "button"
+              },
+              "text": "Today&apos;s Date (European numeric)"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "data-email-insert": "date-today-readable-usa",
+                "title": "",
+                "type": "button"
+              },
+              "text": "Today&apos;s Date (USA readable)"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "data-email-insert": "date-today-readable-europe",
+                "title": "",
+                "type": "button"
+              },
+              "text": "Today&apos;s Date (European readable)"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "aria-label": "Undo",
+                "data-email-command": "undo",
+                "title": "Undo",
+                "type": "button"
+              },
+              "text": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M9 5 4 10l5 5M4 10h9a6 6 0 0 1 6 6v3\"/></svg>"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "aria-label": "Redo",
+                "data-email-command": "redo",
+                "title": "Redo",
+                "type": "button"
+              },
+              "text": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"m15 5 5 5-5 5m5-5h-9a6 6 0 0 0-6 6v3\"/></svg>"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "aria-label": "Bold",
+                "aria-pressed": "false",
+                "data-email-command": "bold",
+                "title": "Bold",
+                "type": "button"
+              },
+              "text": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><text x=\"5\" y=\"19\" fill=\"currentColor\" stroke=\"none\" font-family=\"Arial,sans-serif\" font-size=\"21\" font-weight=\"700\">B</text></svg>"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "aria-label": "Italic",
+                "aria-pressed": "false",
+                "data-email-command": "italic",
+                "title": "Italic",
+                "type": "button"
+              },
+              "text": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M10 4h8M6 20h8M14 4 10 20\"/></svg>"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "aria-label": "Underline",
+                "aria-pressed": "false",
+                "data-email-command": "underline",
+                "title": "Underline",
+                "type": "button"
+              },
+              "text": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M6 3v8a6 6 0 0 0 12 0V3M4 21h16\"/></svg>"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "aria-label": "Strikethrough",
+                "aria-pressed": "false",
+                "data-email-command": "strikeThrough",
+                "title": "Strikethrough",
+                "type": "button"
+              },
+              "text": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M17 6c-1-2-3-3-5-3-3 0-5 2-5 4 0 1 .5 2 1.5 2.5M4 12h16m-5 2c1 .7 2 1.5 2 3 0 2-2 4-5 4-2 0-4-1-5-3\"/></svg>"
+            },
+            {
+              "tag": "select",
+              "attributes": {
+                "aria-label": "Font size",
+                "data-email-font-size": true,
+                "name": "emailEditorFontSize",
+                "title": "Font size"
+              },
+              "options": [
+                {
+                  "attributes": {
+                    "value": "1"
+                  },
+                  "text": "10px"
+                },
+                {
+                  "attributes": {
+                    "value": "2"
+                  },
+                  "text": "13px"
+                },
+                {
+                  "attributes": {
+                    "selected": true,
+                    "value": "3"
+                  },
+                  "text": "16px"
+                },
+                {
+                  "attributes": {
+                    "value": "4"
+                  },
+                  "text": "18px"
+                },
+                {
+                  "attributes": {
+                    "value": "5"
+                  },
+                  "text": "24px"
+                },
+                {
+                  "attributes": {
+                    "value": "6"
+                  },
+                  "text": "32px"
+                },
+                {
+                  "attributes": {
+                    "value": "7"
+                  },
+                  "text": "48px"
+                }
+              ]
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "aria-controls": "document-delivery-notification-letter--email-text-color-palette",
+                "aria-expanded": "false",
+                "aria-haspopup": "dialog",
+                "aria-label": "Text color",
+                "class": "email-color-control",
+                "data-email-color-trigger": "foreColor",
+                "title": "Text color",
+                "type": "button"
+              },
+              "text": "\n              <svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"m5 18 7-15 7 15M8 13h8\"/></svg>\n              <span class=\"email-color-indicator\" aria-hidden=\"true\" style=\"--email-current-color:#242424\"></span>\n            "
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "data-email-color-reset": "foreColor",
+                "type": "button"
+              },
+              "text": "Default text color"
+            },
+            {
+              "tag": "input",
+              "attributes": {
+                "aria-label": "Custom text color",
+                "autocomplete": "off",
+                "data-email-custom-color": "foreColor",
+                "maxlength": "7",
+                "name": "emailEditorTextColor",
+                "type": "text",
+                "value": "#242424"
+              }
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "data-email-apply-color": "foreColor",
+                "type": "button"
+              },
+              "text": "Apply"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "aria-controls": "document-delivery-notification-letter--email-highlight-color-palette",
+                "aria-expanded": "false",
+                "aria-haspopup": "dialog",
+                "aria-label": "Highlight color",
+                "class": "email-color-control",
+                "data-email-color-trigger": "hiliteColor",
+                "title": "Highlight color",
+                "type": "button"
+              },
+              "text": "\n              <svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"m8 13 7-9 5 4-7 9-5-4Zm0 0-3 4 4 3 4-3M3 22h8\"/></svg>\n              <span class=\"email-color-indicator\" aria-hidden=\"true\" style=\"--email-current-color:#fff176\"></span>\n            "
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "data-email-color-reset": "hiliteColor",
+                "type": "button"
+              },
+              "text": "No highlight"
+            },
+            {
+              "tag": "input",
+              "attributes": {
+                "aria-label": "Custom highlight color",
+                "autocomplete": "off",
+                "data-email-custom-color": "hiliteColor",
+                "maxlength": "7",
+                "name": "emailEditorHighlightColor",
+                "type": "text",
+                "value": "#fff176"
+              }
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "data-email-apply-color": "hiliteColor",
+                "type": "button"
+              },
+              "text": "Apply"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "aria-label": "Remove highlight",
+                "data-email-command": "removeHighlight",
+                "title": "Remove highlight",
+                "type": "button"
+              },
+              "text": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"m9 11 6-7 5 4-4 5M8 13l-3 4 4 3 4-3M3 22h8M3 3l18 18\"/></svg>"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "aria-label": "Left align",
+                "aria-pressed": "false",
+                "data-email-command": "justifyLeft",
+                "title": "Left align",
+                "type": "button"
+              },
+              "text": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M4 5h16M4 10h10M4 15h16M4 20h10\"/></svg>"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "aria-label": "Center align",
+                "aria-pressed": "false",
+                "data-email-command": "justifyCenter",
+                "title": "Center align",
+                "type": "button"
+              },
+              "text": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M4 5h16M7 10h10M4 15h16M7 20h10\"/></svg>"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "aria-label": "Right align",
+                "aria-pressed": "false",
+                "data-email-command": "justifyRight",
+                "title": "Right align",
+                "type": "button"
+              },
+              "text": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M4 5h16M10 10h10M4 15h16M10 20h10\"/></svg>"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "aria-label": "Justify",
+                "aria-pressed": "false",
+                "data-email-command": "justifyFull",
+                "title": "Justify",
+                "type": "button"
+              },
+              "text": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M4 5h16M4 10h16M4 15h16M4 20h16\"/></svg>"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "aria-label": "Bulleted list",
+                "aria-pressed": "false",
+                "data-email-command": "insertUnorderedList",
+                "title": "Bulleted list",
+                "type": "button"
+              },
+              "text": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"4\" cy=\"6\" r=\"1\" fill=\"currentColor\"/><circle cx=\"4\" cy=\"12\" r=\"1\" fill=\"currentColor\"/><circle cx=\"4\" cy=\"18\" r=\"1\" fill=\"currentColor\"/><path d=\"M9 6h12M9 12h12M9 18h12\"/></svg>"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "aria-label": "Numbered list",
+                "aria-pressed": "false",
+                "data-email-command": "insertOrderedList",
+                "title": "Numbered list",
+                "type": "button"
+              },
+              "text": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><text x=\"1\" y=\"8\" fill=\"currentColor\" stroke=\"none\" font-family=\"Arial,sans-serif\" font-size=\"8\">1</text><text x=\"1\" y=\"14\" fill=\"currentColor\" stroke=\"none\" font-family=\"Arial,sans-serif\" font-size=\"8\">2</text><text x=\"1\" y=\"20\" fill=\"currentColor\" stroke=\"none\" font-family=\"Arial,sans-serif\" font-size=\"8\">3</text><path d=\"M9 5h12M9 11h12M9 17h12\"/></svg>"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "aria-label": "Insert table",
+                "data-email-table": true,
+                "title": "Insert table",
+                "type": "button"
+              },
+              "text": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"1\"/><path d=\"M3 9h18M3 15h18M9 3v18M15 3v18\"/></svg>"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "aria-label": "Show table borders in email",
+                "data-email-table-border": "show",
+                "disabled": true,
+                "title": "Show table borders in email",
+                "type": "button"
+              },
+              "text": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect x=\"3\" y=\"3\" width=\"18\" height=\"18\"/><path d=\"M3 12h18M12 3v18\"/></svg>"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "aria-label": "Hide table borders in email",
+                "data-email-table-border": "hide",
+                "disabled": true,
+                "title": "Hide table borders in email",
+                "type": "button"
+              },
+              "text": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" stroke-dasharray=\"2 3\"/><path d=\"m4 4 16 16\"/></svg>"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "aria-label": "Show table guides while editing",
+                "aria-pressed": "true",
+                "data-email-table-guides": true,
+                "title": "Show table guides while editing",
+                "type": "button"
+              },
+              "text": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" stroke-dasharray=\"2 3\"/><path d=\"M3 12h18M12 3v18\" stroke-dasharray=\"2 3\"/></svg>"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "aria-label": "Link",
+                "data-email-link": true,
+                "title": "Insert link",
+                "type": "button"
+              },
+              "text": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"m10 13 4-4m-6 6-1 1a4 4 0 0 1-6-6l4-4a4 4 0 0 1 6 0m2 3 1-1a4 4 0 0 1 6 6l-4 4a4 4 0 0 1-6 0\"/></svg>"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "aria-label": "Remove link",
+                "data-email-command": "unlink",
+                "title": "Remove link",
+                "type": "button"
+              },
+              "text": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M4 4 20 20M9 5a4 4 0 0 1 5 0l4 4a4 4 0 0 1 0 6M6 9a4 4 0 0 0 0 6l3 3a4 4 0 0 0 6 0M3 15l-1 1m6 5-1 1M16 3l1-1m4 6 1-1\"/></svg>"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "aria-label": "Clear formatting",
+                "data-email-command": "removeFormat",
+                "title": "Clear formatting",
+                "type": "button"
+              },
+              "text": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M4 4h14M11 4l-3 13m6 1 5-5 3 3-5 5h-3l-2-2m1 2h9\"/></svg>"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "aria-label": "Clear message",
+                "data-email-clear-message": true,
+                "title": "Clear everything between the header and footer. Undo restores it.",
+                "type": "button"
+              },
+              "text": "Clear"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "data-email-alma-default": true,
+                "title": "Replace the message with the original Alma default XSL. Undo restores your edits.",
+                "type": "button"
+              },
+              "text": "Replace With Alma Default XSL"
+            },
+            {
+              "tag": "input",
+              "attributes": {
+                "aria-label": "Table rows",
+                "data-email-table-rows": true,
+                "max": "10",
+                "min": "1",
+                "type": "number",
+                "value": "2"
+              }
+            },
+            {
+              "tag": "input",
+              "attributes": {
+                "aria-label": "Table columns",
+                "data-email-table-columns": true,
+                "max": "10",
+                "min": "1",
+                "type": "number",
+                "value": "2"
+              }
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "class": "button secondary",
+                "data-email-insert-table": true,
+                "type": "button"
+              },
+              "text": "Add table"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "class": "button secondary",
+                "data-email-cancel-table": true,
+                "type": "button"
+              },
+              "text": "Cancel"
+            },
+            {
+              "tag": "input",
+              "attributes": {
+                "aria-describedby": "document-delivery-notification-letter--email-link-error",
+                "name": "emailEditorLinkUrl",
+                "placeholder": "https://",
+                "type": "url"
+              }
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "class": "button secondary",
+                "data-email-apply-link": true,
+                "type": "button"
+              },
+              "text": "Add link"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "class": "button secondary",
+                "data-email-cancel-link": true,
+                "type": "button"
+              },
+              "text": "Cancel"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "aria-label": "Remove header",
+                "data-email-remove-region": "header",
+                "title": "Remove the header from this letter. Undo restores it.",
+                "type": "button"
+              },
+              "text": "Remove header"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "aria-label": "Remove footer",
+                "data-email-remove-region": "footer",
+                "title": "Remove the footer from this letter. Undo restores it.",
+                "type": "button"
+              },
+              "text": "Remove footer"
+            },
+            {
+              "tag": "textarea",
+              "attributes": {
+                "hidden": true,
+                "name": "emailBody"
+              },
+              "text": ""
+            }
+          ],
+          "markupHash": "6cbf8ca23ba41f9c83a25337a40a7ae5de36b40f32d12f4db285f9a38a2025d1"
+        }
+      ],
+      "previewButtons": [
+        {
+          "tag": "button",
+          "attributes": {
+            "aria-label": "Preview Document Delivery Notification XML",
+            "class": "button primary preview-sample-button",
+            "data-preview-sample": "document-delivery-notification",
+            "hidden": true,
+            "type": "button"
+          },
+          "text": "Document Delivery"
+        }
+      ]
+    }
+  }
+}

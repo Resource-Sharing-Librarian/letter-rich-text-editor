@@ -1,0 +1,135 @@
+  <fieldset class="field email-message-field field-wide" data-letter-question="__LETTER_ID__">
+    <legend id="email-message-label">Email message</legend>
+    <p id="email-message-help">Write the message that appears between your library header and footer. Metadata inserts show only the value from the request. Add labels separately. Use a condition to hide a variable's entire line when it is empty. Edit the condition bubbles to choose when a section appears. Type and format its message below the bubbles. Hover over metadata to see a sample value.</p>
+    <div class="email-editor-inserts">
+    <div class="email-editor-tokens email-metadata-tools" role="group" aria-label="Insert metadata">
+      <h3 class="email-tools-heading">Insert metadata</h3>
+    </div>
+    <div class="email-quick-inserts">
+      <div class="email-editor-tokens email-misc-tools" role="group" aria-label="Insert misc.">
+        <h3 class="email-tools-heading">Insert misc.</h3>
+      </div>
+      <div class="email-editor-tokens email-link-tools" role="group" aria-label="Insert email links">
+        <h3 class="email-tools-heading">Insert links</h3>
+      </div>
+    </div>
+    <div class="email-condition-tools" role="group" aria-label="Insert condition"></div>
+    <div class="email-editor-tokens email-barcode-tools" role="group" aria-label="Insert barcodes">
+      <h3 class="email-tools-heading">Insert barcodes</h3>
+    </div>
+    <div class="email-editor-tokens email-date-tools" role="group" aria-label="Insert dates">
+      <h3 class="email-tools-heading">Insert dates</h3>
+    </div>
+    </div>
+    <div class="email-document">
+      <div class="email-formatting-panel">
+      <div class="email-editor-toolbar" role="toolbar" aria-label="Email formatting">
+        <div class="email-format-group" role="group" aria-label="History">
+          <button type="button" data-email-command="undo" aria-label="Undo" title="Undo"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 5 4 10l5 5M4 10h9a6 6 0 0 1 6 6v3"/></svg></button>
+          <button type="button" data-email-command="redo" aria-label="Redo" title="Redo"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m15 5 5 5-5 5m5-5h-9a6 6 0 0 0-6 6v3"/></svg></button>
+        </div>
+        <div class="email-format-group" role="group" aria-label="Text style">
+          <button type="button" data-email-command="bold" aria-label="Bold" title="Bold" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><text x="5" y="19" fill="currentColor" stroke="none" font-family="Arial,sans-serif" font-size="21" font-weight="700">B</text></svg></button>
+          <button type="button" data-email-command="italic" aria-label="Italic" title="Italic" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10 4h8M6 20h8M14 4 10 20"/></svg></button>
+          <button type="button" data-email-command="underline" aria-label="Underline" title="Underline" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 3v8a6 6 0 0 0 12 0V3M4 21h16"/></svg></button>
+          <button type="button" data-email-command="strikeThrough" aria-label="Strikethrough" title="Strikethrough" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M17 6c-1-2-3-3-5-3-3 0-5 2-5 4 0 1 .5 2 1.5 2.5M4 12h16m-5 2c1 .7 2 1.5 2 3 0 2-2 4-5 4-2 0-4-1-5-3"/></svg></button>
+        </div>
+        <div class="email-format-group" role="group" aria-label="Text appearance">
+          <select name="emailEditorFontSize" data-email-font-size aria-label="Font size" title="Font size">
+            <option value="1">10px</option>
+            <option value="2">13px</option>
+            <option value="3" selected>16px</option>
+            <option value="4">18px</option>
+            <option value="5">24px</option>
+            <option value="6">32px</option>
+            <option value="7">48px</option>
+          </select>
+          <div class="email-color-picker">
+            <button type="button" class="email-color-control" data-email-color-trigger="foreColor" aria-label="Text color" title="Text color" aria-expanded="false" aria-haspopup="dialog" aria-controls="email-text-color-palette">
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m5 18 7-15 7 15M8 13h8"/></svg>
+              <span class="email-color-indicator" aria-hidden="true" style="--email-current-color:#242424"></span>
+            </button>
+            <div class="email-color-palette" id="email-text-color-palette" data-email-color-palette="foreColor" role="dialog" aria-label="Text color palette" hidden>
+              <p class="email-color-palette-title">Text color</p>
+              <div class="email-color-swatches" role="radiogroup" aria-label="Preset text colors"></div>
+              <button type="button" data-email-color-reset="foreColor">Default text color</button>
+              <div class="email-custom-color">
+                <label><span>Custom hex color</span><input type="text" name="emailEditorTextColor" value="#242424" data-email-custom-color="foreColor" aria-label="Custom text color" autocomplete="off" maxlength="7"></label>
+                <button type="button" data-email-apply-color="foreColor">Apply</button>
+              </div>
+              <p class="email-color-error" role="alert" hidden>Enter a hex color such as #003e7e.</p>
+            </div>
+          </div>
+          <div class="email-color-picker">
+            <button type="button" class="email-color-control" data-email-color-trigger="hiliteColor" aria-label="Highlight color" title="Highlight color" aria-expanded="false" aria-haspopup="dialog" aria-controls="email-highlight-color-palette">
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m8 13 7-9 5 4-7 9-5-4Zm0 0-3 4 4 3 4-3M3 22h8"/></svg>
+              <span class="email-color-indicator" aria-hidden="true" style="--email-current-color:#fff176"></span>
+            </button>
+            <div class="email-color-palette" id="email-highlight-color-palette" data-email-color-palette="hiliteColor" role="dialog" aria-label="Highlight color palette" hidden>
+              <p class="email-color-palette-title">Highlight color</p>
+              <div class="email-color-swatches" role="radiogroup" aria-label="Preset highlight colors"></div>
+              <button type="button" data-email-color-reset="hiliteColor">No highlight</button>
+              <div class="email-custom-color">
+                <label><span>Custom hex color</span><input type="text" name="emailEditorHighlightColor" value="#fff176" data-email-custom-color="hiliteColor" aria-label="Custom highlight color" autocomplete="off" maxlength="7"></label>
+                <button type="button" data-email-apply-color="hiliteColor">Apply</button>
+              </div>
+              <p class="email-color-error" role="alert" hidden>Enter a hex color such as #003e7e.</p>
+            </div>
+          </div>
+          <button type="button" data-email-command="removeHighlight" aria-label="Remove highlight" title="Remove highlight"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 11 6-7 5 4-4 5M8 13l-3 4 4 3 4-3M3 22h8M3 3l18 18"/></svg></button>
+        </div>
+        <div class="email-format-group" role="group" aria-label="Alignment">
+          <button type="button" data-email-command="justifyLeft" aria-label="Left align" title="Left align" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 5h16M4 10h10M4 15h16M4 20h10"/></svg></button>
+          <button type="button" data-email-command="justifyCenter" aria-label="Center align" title="Center align" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 5h16M7 10h10M4 15h16M7 20h10"/></svg></button>
+          <button type="button" data-email-command="justifyRight" aria-label="Right align" title="Right align" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 5h16M10 10h10M4 15h16M10 20h10"/></svg></button>
+          <button type="button" data-email-command="justifyFull" aria-label="Justify" title="Justify" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 5h16M4 10h16M4 15h16M4 20h16"/></svg></button>
+        </div>
+        <div class="email-format-group" role="group" aria-label="Lists">
+          <button type="button" data-email-command="insertUnorderedList" aria-label="Bulleted list" title="Bulleted list" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="4" cy="6" r="1" fill="currentColor"/><circle cx="4" cy="12" r="1" fill="currentColor"/><circle cx="4" cy="18" r="1" fill="currentColor"/><path d="M9 6h12M9 12h12M9 18h12"/></svg></button>
+          <button type="button" data-email-command="insertOrderedList" aria-label="Numbered list" title="Numbered list" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><text x="1" y="8" fill="currentColor" stroke="none" font-family="Arial,sans-serif" font-size="8">1</text><text x="1" y="14" fill="currentColor" stroke="none" font-family="Arial,sans-serif" font-size="8">2</text><text x="1" y="20" fill="currentColor" stroke="none" font-family="Arial,sans-serif" font-size="8">3</text><path d="M9 5h12M9 11h12M9 17h12"/></svg></button>
+        </div>
+        <div class="email-format-group" role="group" aria-label="Tables">
+          <button type="button" data-email-table aria-label="Insert table" title="Insert table"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="1"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg></button>
+          <button type="button" data-email-table-border="show" aria-label="Show table borders in email" title="Show table borders in email" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18"/><path d="M3 12h18M12 3v18"/></svg></button>
+          <button type="button" data-email-table-border="hide" aria-label="Hide table borders in email" title="Hide table borders in email" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" stroke-dasharray="2 3"/><path d="m4 4 16 16"/></svg></button>
+          <button type="button" data-email-table-guides aria-label="Show table guides while editing" title="Show table guides while editing" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" stroke-dasharray="2 3"/><path d="M3 12h18M12 3v18" stroke-dasharray="2 3"/></svg></button>
+        </div>
+        <div class="email-format-group" role="group" aria-label="Links and formatting">
+          <button type="button" data-email-link aria-label="Link" title="Insert link"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m10 13 4-4m-6 6-1 1a4 4 0 0 1-6-6l4-4a4 4 0 0 1 6 0m2 3 1-1a4 4 0 0 1 6 6l-4 4a4 4 0 0 1-6 0"/></svg></button>
+          <button type="button" data-email-command="unlink" aria-label="Remove link" title="Remove link"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4 20 20M9 5a4 4 0 0 1 5 0l4 4a4 4 0 0 1 0 6M6 9a4 4 0 0 0 0 6l3 3a4 4 0 0 0 6 0M3 15l-1 1m6 5-1 1M16 3l1-1m4 6 1-1"/></svg></button>
+          <button type="button" data-email-command="removeFormat" aria-label="Clear formatting" title="Clear formatting"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4h14M11 4l-3 13m6 1 5-5 3 3-5 5h-3l-2-2m1 2h9"/></svg></button>
+        </div>
+      </div>
+      <div class="email-message-actions" role="group" aria-label="Message actions">
+        <button type="button" data-email-clear-message aria-label="Clear message" title="Clear everything between the header and footer. Undo restores it.">Clear</button>
+        <button type="button" data-email-alma-default title="Replace the message with the original Alma default XSL. Undo restores your edits.">Replace With Alma Default XSL</button>
+      </div>
+      <div class="email-table-controls" data-email-table-panel role="group" aria-label="Insert table options" hidden>
+        <label>Rows<input type="number" data-email-table-rows aria-label="Table rows" min="1" max="10" value="2"></label>
+        <label>Columns<input type="number" data-email-table-columns aria-label="Table columns" min="1" max="10" value="2"></label>
+        <button type="button" class="button secondary" data-email-insert-table>Add table</button>
+        <button type="button" class="button secondary" data-email-cancel-table>Cancel</button>
+        <p data-email-table-error role="alert" hidden>Enter between 1 and 10 rows and columns.</p>
+        <p>Click inside a table to show or hide its email borders. Dotted editing guides are only visible here.</p>
+      </div>
+      <div class="email-link-controls" hidden>
+        <label class="field"><span>Link address</span><input type="url" name="emailEditorLinkUrl" placeholder="https://" aria-describedby="email-link-error"></label>
+        <button type="button" class="button secondary" data-email-apply-link>Add link</button>
+        <button type="button" class="button secondary" data-email-cancel-link>Cancel</button>
+        <p id="email-link-error" role="alert" hidden>Enter a full https://, http://, or mailto: address.</p>
+      </div>
+      </div>
+      <div class="email-template-region" data-email-template-region="header" role="note" aria-label="Header from original letter" tabindex="0" title="Select the header, then press Backspace or Delete to remove it." contenteditable="false" hidden>
+        <span class="email-template-region-title">Header</span>
+        <button type="button" data-email-remove-region="header" aria-label="Remove header" title="Remove the header from this letter. Undo restores it.">Remove header</button>
+        <span class="email-template-region-description">From your library's letter template</span>
+      </div>
+      <div class="email-message-editor" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="email-message-label" aria-describedby="email-message-help" spellcheck="true"></div>
+      <div class="email-template-region email-template-footer" data-email-template-region="footer" role="note" aria-label="Footer from original letter" tabindex="0" title="Select the footer, then press Backspace or Delete to remove it." contenteditable="false" hidden>
+        <span class="email-template-region-title">Footer</span>
+        <button type="button" data-email-remove-region="footer" aria-label="Remove footer" title="Remove the footer from this letter. Undo restores it.">Remove footer</button>
+        <span class="email-template-region-description">From your library's letter template</span>
+      </div>
+    </div>
+    <textarea name="emailBody" hidden></textarea>
+  </fieldset>

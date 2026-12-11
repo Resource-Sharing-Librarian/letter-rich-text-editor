@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
+  <title>Letter Rich Text Editor</title>
+  <script>
+    (function loadFreshStylesheet() {
+      const link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = `./styles.css?v=${Date.now()}`;
+      document.head.appendChild(link);
+    }());
+  </script>
+</head>
+<body>
+  <nav class="skip-links" aria-label="Skip links">
+    <a href="#builder-form">Skip to questions</a>
+    <a href="#generated-xsl-panel">Skip to generated XSL</a>
+    <a href="#rendered-preview-panel">Skip to preview</a>
+  </nav>
+  <main class="page">
+    <section class="hero">
+      <p class="eyebrow">ELUNA Rapido Working Group</p>
+      <h1>Letter Rich Text Editor</h1>
+    </section>
+
+    <section class="layout">
+      <form class="panel form-panel" id="builder-form">
+        <div class="panel-heading">
+          <h2 id="questions-heading">Questions</h2>
+          <p>Choose a letter and whether to use existing XSL and XML, then submit to open the editor. After editing, generate the XSL and preview your letter.</p>
+        </div>
+        <p id="builder-load-error" role="alert" hidden></p>
+
+        <div class="field-grid">
+          <label class="field field-wide">
+            <span>Letter to Customize</span>
+            <select name="letterType">
+              <option value="">Select a letter</option>
+              <option value="document-delivery-notification-letter">Document Delivery Notification Letter</option>
+              <option value="upload-xsl-xml">Upload XSL and XML</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="field-grid" id="letter-specific-questions" hidden>
+        </div>
+
+        <div class="actions">
+          <button type="submit" class="button primary" id="submit-button" aria-label="Generate customized XSL">Submit</button>
+          <button type="reset" class="button secondary" id="reset-button" aria-label="Reset the form">Reset</button>
+        </div>
+        <p class="scroll-note">↓ Scroll down to the next section. ↓</p>
+      </form>
+    </section>
+
+    <section class="panel preview-panel" id="generated-xsl-panel" aria-labelledby="generated-xsl-heading">
+      <div class="panel-heading">
+        <h2 id="generated-xsl-heading">Generated XSL</h2>
+        <p>Select all the below code, copy it, and paste it into the appropriate Letter in Alma.</p>
+        <div class="preview-actions">
+          <button type="button" class="button primary copy-button" id="copy-xsl-button" aria-label="Copy generated XSL">
+            <span class="copy-icon" aria-hidden="true"></span>
+            <span class="copy-button-label">Copy</span>
+          </button>
+          <button type="button" class="button primary download-button" id="download-xsl-button" aria-label="Download generated XSL">
+            <span class="download-icon" aria-hidden="true"></span>
+            <span>Download</span>
+          </button>
+        </div>
+      </div>
+      <pre id="xsl-preview" aria-label="Generated XSL output" tabindex="0"></pre>
+      <p id="xsl-line-count" class="xsl-line-count" aria-live="polite">Line count: 0</p>
+      <p class="scroll-note">↓ Scroll down to the next section. ↓</p>
+    </section>
+
+    <section class="panel rendered-panel" id="rendered-preview-panel" aria-labelledby="preview-heading">
+      <div class="panel-heading">
+        <h2 id="preview-heading">Preview</h2>
+        <p>This shows what the generated XSL produces when run against the selected sample XML.</p>
+        <p>Use the options below to preview this letter with its available sample XML.</p>
+        <div class="preview-actions preview-sample-actions" id="preview-sample-actions" role="group" aria-label="Preview sample type">
+        </div>
+      </div>
+      <div id="rendered-preview" role="region" aria-live="polite" aria-busy="false" aria-label="Rendered letter preview" tabindex="0"></div>
+      <p class="scroll-note">↑ Scroll up to review or revise your responses. ↑</p>
+    </section>
+  </main>
+
+  <script>
+    (function loadFreshBootstrap() {
+      const script = document.createElement('script');
+      script.src = `./bootstrap.js?v=${Date.now()}`;
+      script.onerror = () => {
+        const message = document.getElementById('builder-load-error');
+        message.textContent = 'The letter builder could not load. Please refresh the page and try again.';
+        message.hidden = false;
+      };
+      document.body.appendChild(script);
+    }());
+  </script>
+</body>
+</html>
