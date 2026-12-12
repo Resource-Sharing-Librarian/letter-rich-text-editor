@@ -673,19 +673,33 @@ async function loadTemplateSource(templateFile) {
   }
 }
 
+function addEditorAttribution(source) {
+  const note = 'This Alma Letter XSL was edited using the Alma Letter Rich Text Editor developed by Christopher Lee at California State University using GPT Codex. To contact Chris, please email him at cwlee@calstate.edu.';
+  if ((source.match(/<!--[\s\S]*?-->/g) || []).some(comment => comment.replace(/\s+/g, ' ').includes(note))) return source;
+  const newline = source.includes('\r\n') ? '\r\n' : '\n';
+  const comment = '<!--' + newline + note + newline + '-->' + newline;
+  const declaration = source.match(/^\uFEFF?<\?xml[\s\S]*?\?>[ \t]*(?:\r\n|\n|\r)?/);
+  if (declaration) {
+    const prefix = declaration[0];
+    return prefix + (/[\r\n]$/.test(prefix) ? '' : newline) + comment + source.slice(prefix.length);
+  }
+  const bom = source.startsWith('\uFEFF') ? '\uFEFF' : '';
+  return bom + comment + source.slice(bom.length);
+}
+
 async function getTemplateText(state) {
   const unchanged = getLetterModule(state.letterType)?.getUnchangedTemplate?.(state);
-  if (unchanged !== null && unchanged !== undefined) return unchanged;
+  if (unchanged !== null && unchanged !== undefined) return addEditorAttribution(unchanged);
   const definition = getLetterDefinition(state.letterType);
   const templateFile = getLetterModule(state.letterType)?.getTemplateFile?.(state) || definition.templateFile;
 
   if (!templateFile) {
-    return applyTemplateReplacements(assembleScaffoldXsl(state), state);
+    return addEditorAttribution(applyTemplateReplacements(assembleScaffoldXsl(state), state));
   }
 
   const customSource = getLetterModule(state.letterType)?.getSessionTemplate?.();
   const xsl = applyTemplateReplacements(customSource || await loadTemplateSource(templateFile), state);
-  return getLetterModule(state.letterType)?.renderEmailBody ? window.EmailEditor.formatXsl(window.EmailEditor.cleanNamespaces(xsl)) : xsl;
+  return addEditorAttribution(getLetterModule(state.letterType)?.renderEmailBody ? window.EmailEditor.formatXsl(window.EmailEditor.cleanNamespaces(xsl)) : xsl);
 }
 
 function syncPreviewSampleButtons() {
@@ -1119,7 +1133,7 @@ async function render() {
     await renderTransformedOutput(xslText, state);
   } catch (error) {
     console.error(error);
-    const fallbackXsl = assembleScaffoldXsl(state);
+    const fallbackXsl = addEditorAttribution(assembleScaffoldXsl(state));
     preview.textContent = fallbackXsl;
     updateXslLineCount(fallbackXsl);
     await renderTransformedOutput(fallbackXsl, state);

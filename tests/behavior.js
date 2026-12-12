@@ -894,17 +894,33 @@ function validateCleanEmailOutput(generator) {
   assert.equal(conditional, '<xsl:if test="normalize-space(notification_data/phys_item_display/title) != \'\'"><p><xsl:value-of select="notification_data/phys_item_display/title"/></p></xsl:if>', 'Explicit conditions use readable quotes and add no duplicate checks or helper variables');
 }
 
+function validateEditorAttribution(generator) {
+  const note='This Alma Letter XSL was edited using the Alma Letter Rich Text Editor developed by Christopher Lee at California State University using GPT Codex. To contact Chris, please email him at cwlee@calstate.edu.';
+  const root='<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0"><xsl:template match="/"><p>Hello</p></xsl:template></xsl:stylesheet>';
+  for(const source of [root,'<?xml version="1.0"?>'+root,'<?xml version="1.0"?>\r\n'+root,'\uFEFF<?xml version="1.0"?>\n'+root]) {
+    const generated=generator.addEditorAttribution(source);
+    assert.equal(generated.split(note).length-1,1,'Generated XSL has the exact attribution once');
+    assert(generated.indexOf(note)<generated.indexOf('<xsl:stylesheet'),'Attribution is an XSL comment outside the letter body');
+    assert(generated.endsWith(root),'Attribution must not rewrite the original stylesheet');
+    assert.equal(generator.addEditorAttribution(generated),generated,'Re-exporting credited XSL cannot duplicate the note');
+    if(source.includes('<?xml')) assert(generated.indexOf('<?xml')<generated.indexOf('<!--'),'The XML declaration stays first');
+  }
+  const reflowed='<!-- '+note.replace('developed by','developed\nby')+' -->\n'+root;
+  assert.equal(generator.addEditorAttribution(reflowed),reflowed,'Reformatted existing attribution comments are recognized');
+}
+
 async function run() {
   validateForms();
   const fixture = JSON.parse(fs.readFileSync(fixturePath, 'utf8'));
   const generator = loadGenerator();
   validateXslFormatting(generator);
+  validateEditorAttribution(generator);
   validateCleanEmailOutput(generator);
   const delivery = generator.window.letterModules['document-delivery-notification-letter'];
   const originalGetter = delivery.getUnchangedTemplate;
   const untouchedXsl = '<?xml version="1.0"?>\r\n<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform">  <!-- original spacing -->\r\n</xsl:stylesheet>\r\n';
   delivery.getUnchangedTemplate = () => untouchedXsl;
-  assert.equal(await generator.getTemplateText({letterType:'document-delivery-notification-letter'}), untouchedXsl, 'The final output path must preserve unchanged XSL exactly, including original formatting and line endings');
+  assert.equal(await generator.getTemplateText({letterType:'document-delivery-notification-letter'}), generator.addEditorAttribution(untouchedXsl), 'The final output path adds attribution while preserving the original stylesheet and formatting');
   delivery.getUnchangedTemplate = originalGetter;
   await validateEmailBodyEditor(generator);
   validateEmailMetadata(generator);

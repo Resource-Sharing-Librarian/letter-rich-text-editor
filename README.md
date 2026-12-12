@@ -29,3 +29,5 @@ Run `npm test`. It checks the fresh project's scope, the Document Delivery sourc
 For an optional end-to-end check of the published site using installed Chrome and Node 22, run `node tests/live-upload.cjs`. It uses no npm dependencies and creates a temporary browser profile. Pass a different site URL as the first argument, or set `CHROME_PATH` for a different Chrome installation.
 
 Condition editing supports nested AND/OR/NOT groups, list membership, text matching, exact and numeric comparisons, Repeat / For Each, and custom XPath. Imported multi-mode letters retain their separate message branches. See the shared editor guide for details.
+
+Generated XSL includes an attribution comment crediting Christopher Lee at California State University using GPT Codex, with `cwlee@calstate.edu` as the contact. This appears only in the code, not the rendered letter.

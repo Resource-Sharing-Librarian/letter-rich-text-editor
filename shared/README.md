@@ -6,7 +6,7 @@ The message compiler inserts metadata and patron names as direct `xsl:value-of` 
 
 Ordinary wording and Alma label markers compile as literal text. `xsl:text` is reserved for intentionally whitespace-only text where XSLT would otherwise discard it. Generated XPath attributes use plain apostrophes within double quotes. Imported HTML elements retain their original attributes, untouched subtrees, and layout styles; inherited editor styles and single paragraph editing hosts are not duplicated in the export. Intentional new paragraphs and formatting still compile normally.
 
-Unchanged imported messages export the original XSL byte for byte, including after restoring the Alma default or syncing the editor without edits. `getUnchangedTemplate` bypasses rebuilding, setup substitutions, and formatting in this case. Actual edits use `EmailEditor.cleanNamespaces` to remove redundant inherited namespace declarations, followed by `formatXsl` for readable two-space indentation. Displayed, copied, and downloaded code use the same output. Literal mixed text, `xsl:text`, CDATA, and `xml:space="preserve"` regions remain intact.
+Unchanged imported messages preserve the original stylesheet and its formatting, including after restoring the Alma default or syncing the editor without edits. The shared output layer adds only the editor attribution comment described below. `getUnchangedTemplate` bypasses rebuilding, setup substitutions, and formatting in this case. Actual edits use `EmailEditor.cleanNamespaces` to remove redundant inherited namespace declarations, followed by `formatXsl` for readable two-space indentation. Displayed, copied, and downloaded code use the same output. Literal mixed text, `xsl:text`, CDATA, and `xml:space="preserve"` regions remain intact.
 
 Document Delivery offers separate Local/LDAP, SAML, and CAS download link inserts. Each uses its own XML URL, and its display text stays editable. `legacyLinkTokens` keeps older saved generic download-link inserts readable without showing the old button.
 
@@ -136,3 +136,15 @@ Use **Add AND rule**, **Add OR rule**, and **Toggle NOT** to combine conditions.
 Import recognizes negated tests, normalized comparisons, text functions, numeric comparisons, boolean XSL variables, and compound logic. Conditions outside the basic bubble forms use the XPath editor. Named helper templates and variables remain in the XSL; their calls/definitions appear as Template or Variable blocks rather than being mislabeled as conditions. Common bold, italic, font, and centered HTML remains editable text. Letters with multiple message modes show the root Choose and both HTML branches, and unchanged sources still export as supplied. Clearing a multi-mode letter creates one fresh message while retaining its shared header/footer.
 
 The fallback preview preserves boolean, numeric, and node-set variable/parameter types, including relative node references, so false routing flags do not become truthy strings. `tests/conditions.js` holds portable compilation cases. To run the full import/builder browser checks against a supplied XSL without copying that file into the project, use `node tests/live-upload.cjs http://localhost:8001/ "path-to-source.xsl" conditions-browser.js`.
+
+## Generated XSL attribution
+
+Every generated stylesheet includes this comment near the top, after any XML declaration:
+
+```xml
+<!--
+This Alma Letter XSL was edited using the Alma Letter Rich Text Editor developed by Christopher Lee at California State University using GPT Codex. To contact Chris, please email him at cwlee@calstate.edu.
+-->
+```
+
+The same code is displayed, copied, and downloaded. The comment stays out of rendered letters. Already credited uploads are recognized, including comments reformatted across lines, so repeated exports do not duplicate it. Stored default XSL and uploaded source files are not modified on disk.
