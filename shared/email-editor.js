@@ -586,16 +586,20 @@
     const description = field.label + ' ' + conditionOperators[condition.operator] + (unaryConditionRules.includes(condition.operator) ? '' : ' “' + value + '”');
     return {kind:'section',sectionTag:'if',label:'Condition: ' + description,summary:'Appears only when ' + description + '.',rule,markup:'',opening:'<xsl:if test="' + escapeAttribute(rule) + '">',closing:'</xsl:if>'};
   }
+  function validateXPath(expression, purpose='condition') {
+    expression=String(expression).trim();
+    if(!expression)throw new Error('Enter an XPath '+purpose+'.');
+    if(typeof DOMParser!=='undefined') {
+      const syntax=expression.replace(/('[^']*'|"[^"]*")|\$[\w.-]+/g,(match,quoted)=>quoted?match:'_xsl_variable');
+      try {new DOMParser().parseFromString('<root/>','application/xml').createExpression(syntax,prefix=>'urn:editor:'+prefix);}
+      catch (_) {throw new Error('Enter a valid XPath 1.0 '+purpose+'.');}
+    }
+    return expression;
+  }
   function compileConditionTree(tree,depth=0) {
     if (!tree || depth>30) throw new Error('This condition is too deeply nested.');
     if (Object.hasOwn(tree,'expression')) {
-      const expression=String(tree.expression).trim();if(!expression)throw new Error('Enter an XPath condition.');
-      if(typeof DOMParser!=='undefined') {
-        const syntax=expression.replace(/('[^']*'|"[^"]*")|\$[\w.-]+/g,(match,quoted)=>quoted?match:'_xsl_variable');
-        try {new DOMParser().parseFromString('<root/>','application/xml').createExpression(syntax,prefix=>'urn:editor:'+prefix);}
-        catch (_) {throw new Error('Enter a valid XPath 1.0 condition.');}
-      }
-      return expression;
+      return validateXPath(tree.expression);
     }
     if (tree.not) return 'not(' + compileConditionTree(tree.not,depth+1) + ')';
     if (['and','or'].includes(tree.join) && Array.isArray(tree.children) && tree.children.length) return tree.children.map(child=>'(' + compileConditionTree(child,depth+1) + ')').join(' ' + tree.join + ' ');
@@ -604,8 +608,8 @@
     return source.rule;
   }
   function sectionSource(node) {
-    if (node.repeat !== undefined) {
-      const path=metadataTokens[node.repeat]?.paths[0] || '';
+    if (node.repeat !== undefined || node.repeatExpression !== undefined) {
+      const path=node.repeatExpression !== undefined ? node.repeatExpression : metadataTokens[node.repeat]?.paths[0] || '';
       return {kind:'section',sectionTag:'for-each',repeatField:node.repeat,label:'Repeat: '+(metadataTokens[node.repeat]?.label || 'Variable'),summary:'Repeat the content for each selected XML item.',markup:'',rule:path,opening:'<xsl:for-each select="'+escapeAttribute(path)+'">',closing:'</xsl:for-each>'};
     }
     if (['choose','when','otherwise'].includes(node.branch)) {
@@ -818,7 +822,8 @@
     function renderNode(node, depth) {
       if (!node || typeof node !== 'object') return '';
       if (node.condition) compileConditionTree(node.condition);
-      if (node.repeat !== undefined && !Object.hasOwn(metadataTokens,node.repeat)) throw new Error('Choose a variable to repeat.');
+      if (node.repeatExpression !== undefined) validateXPath(node.repeatExpression,'collection');
+      else if (node.repeat !== undefined && !Object.hasOwn(metadataTokens,node.repeat)) throw new Error('Choose a variable to repeat.');
       const children = Array.isArray(node.children) ? node.children : [];
       const source = sectionSource(node);
       if (source?.kind === 'section') {
@@ -1238,6 +1243,7 @@
       if (node.ruleCondition) section.dataset.emailRuleCondition = JSON.stringify(node.ruleCondition);
       if (node.repeatField) section.dataset.emailRepeatField = node.repeatField;
       if (node.repeat !== undefined) section.dataset.emailRepeat = node.repeat;
+      if (node.repeatExpression !== undefined) section.dataset.emailRepeatExpression = node.repeatExpression;
       if (node.condition) section.dataset.emailCondition = JSON.stringify(node.condition);
       else if (node.section) section.dataset.emailSection = node.section;
       section.contentEditable = 'false';
@@ -1389,15 +1395,28 @@
         summary.textContent='Edit the bubbles and AND/OR choices. Grouped rules stay together.';
         explanation.textContent=source.summary;
       }
-      if (source.sectionTag === 'for-each' && source.repeatField !== null && source.repeatField !== undefined) {
+      if (source.sectionTag === 'for-each') {
         heading.classList.add('email-condition-heading-editable');
         const sentence=document.createElement('div');sentence.className='email-condition-sentence';
         const lead=document.createElement('strong');lead.textContent='FOR EACH';
-        const field=document.createElement('select');field.className='email-condition-bubble email-repeat-field';field.setAttribute('aria-label','Repeated variable');field.innerHTML=metadataOptions('',Object.keys(metadataTokens));field.value=node.repeat ?? node.repeatField ?? source.repeatField;
+        const field=document.createElement('select');field.className='email-condition-bubble email-repeat-field';field.setAttribute('aria-label','Repeated variable');field.innerHTML=metadataOptions('',Object.keys(metadataTokens));
+        const custom=document.createElement('option');custom.value='__xpath';custom.textContent='Custom XPath / relative path';field.append(custom);
+        const customMode=node.repeatExpression !== undefined || source.repeatField===null;
+        field.value=customMode?'__xpath':node.repeat ?? node.repeatField ?? source.repeatField;
+        const pathInput=document.createElement('input');pathInput.type='text';pathInput.dataset.emailRepeatXpath='';pathInput.setAttribute('aria-label','Repeated XML path');pathInput.placeholder='shelving_location/string';pathInput.value=node.repeatExpression ?? source.rule ?? '';
+        const error=document.createElement('span');error.className='email-condition-edit-error';error.setAttribute('role','alert');error.hidden=true;
         const bubble=document.createElement('span');bubble.className='email-condition-variable-bubble';const caption=document.createElement('span');caption.setAttribute('aria-hidden','true');bubble.append(caption,field);
-        const refresh=()=>{caption.textContent=(metadataTokens[field.value]?.label || 'Variable')+' ▾';field.title=metadataTokens[field.value]?.paths[0] || 'Choose XML items to repeat';};refresh();
-        field.addEventListener('change',event=>{event.stopPropagation();section.dataset[node.repeat!==undefined?'emailRepeat':'emailRepeatField']=field.value;let code=rule.querySelector('code');if(!code){code=document.createElement('code');rule.append(code);}code.textContent=metadataTokens[field.value]?.paths[0] || '';refresh();sync();});
-        sentence.append(lead,bubble);title.replaceWith(sentence);summary.textContent='Repeats the message below for each matching item.';
+        const refresh=()=>{caption.textContent=(field.value==='__xpath'?'Custom XPath':metadataTokens[field.value]?.label || 'Variable')+' ▾';field.title=metadataTokens[field.value]?.paths[0] || 'Choose XML items to repeat';pathInput.hidden=field.value!=='__xpath';};refresh();
+        const update=event=>{
+          event.stopPropagation();delete section.dataset.emailRepeatField;delete section.dataset.emailRepeat;delete section.dataset.emailRepeatExpression;
+          const path=field.value==='__xpath'?pathInput.value:metadataTokens[field.value]?.paths[0] || '';
+          if(field.value==='__xpath'){section.dataset.emailRepeatExpression=path;try{validateXPath(path,'collection');error.hidden=true;}catch(issue){error.textContent=issue.message;error.hidden=false;}}
+          else{section.dataset.emailRepeat=field.value;error.hidden=true;}
+          let code=rule.querySelector('code');if(!code){code=document.createElement('code');rule.append(code);}code.textContent=path;refresh();sync();
+        };
+        field.addEventListener('change',update);pathInput.addEventListener('input',update);
+        sentence.append(lead,bubble,pathInput,error);sentence.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();body.focus();}});
+        title.replaceWith(sentence);summary.textContent='Repeats the message below for each matching XML item. Relative paths start at the current item inside a repeat.';
       }
       if (['choose','otherwise'].includes(source.sectionTag)) {
         const sentence=document.createElement('div');sentence.className='email-condition-sentence';const lead=document.createElement('strong');lead.textContent=source.sectionTag==='choose'?'CHOOSE':'OTHERWISE';
@@ -1422,6 +1441,14 @@
       }
       const actions=document.createElement('div');actions.className='email-condition-actions';
       if (['if','when'].includes(source.sectionTag)) {
+        const xpath=document.createElement('button');xpath.type='button';xpath.textContent='Use XPath';xpath.dataset.emailRuleXpath='';
+        xpath.addEventListener('click',()=>{
+          const saved=readNodes({childNodes:[section]})[0];
+          const current=saved.condition || saved.ruleCondition || source.editableCondition;
+          let expression='';try{expression=current?compileConditionTree(current):source.rule || '';}catch(_){/* Start incomplete rules with a blank expression. */}
+          if(saved.section || saved.branch)saved.ruleCondition={expression};else saved.condition={expression};
+          const replacement=makeSection(saved,layoutMode);section.replaceWith(replacement);sync();replacement.querySelector('[data-email-edit-xpath]').focus();
+        });actions.append(xpath);
         for (const [action,label] of [['and','Add AND rule'],['or','Add OR rule'],['not','Toggle NOT']]) {
           const button=document.createElement('button');button.type='button';button.textContent=label;button.dataset.emailAddRule=action;
           button.addEventListener('click',()=>{
@@ -1584,7 +1611,7 @@
         if (node.nodeType === 3) return splitAlmaLabels(node.nodeValue);
         if (node.nodeType !== 1) return [];
         if (node.dataset.emailLayoutParagraph && !node.style.cssText && node.parentElement?.querySelectorAll(':scope > p').length === 1) return readNodes(node, allowTokens);
-        if (['choose','when','otherwise'].includes(node.dataset.emailBranch) || node.hasAttribute('data-email-condition') || node.hasAttribute('data-email-repeat') || sourceFragments.get(node.dataset.emailSection)?.kind === 'section') {
+        if (['choose','when','otherwise'].includes(node.dataset.emailBranch) || node.hasAttribute('data-email-condition') || node.hasAttribute('data-email-repeat') || node.hasAttribute('data-email-repeat-expression') || sourceFragments.get(node.dataset.emailSection)?.kind === 'section') {
           const body = Array.from(node.children).find(child=>child.hasAttribute('data-email-section-body'));
           let identity = node.dataset.emailBranch ? {branch:node.dataset.emailBranch} : {section:node.dataset.emailSection};
           if (node.hasAttribute('data-email-condition')) {
@@ -1594,6 +1621,7 @@
           if (node.dataset.emailRuleCondition) {try {identity.ruleCondition=JSON.parse(node.dataset.emailRuleCondition);} catch (_) {return [];}}
           if (node.dataset.emailRepeatField) identity.repeatField=node.dataset.emailRepeatField;
           if (node.hasAttribute('data-email-repeat')) identity={repeat:node.dataset.emailRepeat};
+          if (node.hasAttribute('data-email-repeat-expression')) identity={repeatExpression:node.dataset.emailRepeatExpression};
           return allowTokens ? [{...identity,children:body ? readNodes(body,allowTokens) : []}] : body ? readNodes(body,false) : [];
         }
         if (node.hasAttribute('data-email-condition-chrome')) return [];

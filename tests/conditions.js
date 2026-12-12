@@ -35,14 +35,17 @@ add('nested OR and NOT',{not:{join:'or',children:[field('contains','Other'),fiel
 add('custom XPath',{expression:"contains(notification_data/title, 'Library') and number(notification_data/number) = 10"},xml,true);
 add('quoted and angle-bracket value',field('equalsExactly',`He said "it's <fine>"`),'<notification_data><title>He said "it\'s &lt;fine&gt;"</title></notification_data>',true);
 cases.push({name:'Repeat / For Each',code:editor.renderEmailBody(JSON.stringify([{repeat:'items',children:[{text:'matched'}]}]),{}),xml,expected:'matchedmatched',variables:''});
+cases.push({name:'Custom collection repeat',code:editor.renderEmailBody(JSON.stringify([{repeatExpression:'notification_data/items/item',children:[{text:'matched'}]}]),{}),xml,expected:'matchedmatched',variables:''});
+cases.push({name:'Nested relative repeat',code:editor.renderEmailBody(JSON.stringify([{repeatExpression:'notification_data/items',children:[{repeatExpression:'item',children:[{text:'matched'}]}]}]),{}),xml,expected:'matchedmatched',variables:''});
 function run(){
- assert.equal(cases.length,25);
+ assert.equal(cases.length,27);
  assert(cases.every(item=>!item.code.includes('xmlns:xsl=')),'Condition compilation does not add redundant namespaces');
  assert.throws(()=>editor.renderEmailBody(JSON.stringify([{condition:{expression:''},children:[{text:'test'}]}]),{}),/XPath condition/);
  assert.throws(()=>editor.renderEmailBody(JSON.stringify([{repeat:'',children:[{text:'test'}]}]),{}),/variable to repeat/);
+ assert.throws(()=>editor.renderEmailBody(JSON.stringify([{repeatExpression:'',children:[{text:'test'}]}]),{}),/XPath collection/);
  assert.throws(()=>editor.renderEmailBody(JSON.stringify([{condition:field('greaterOrEqual','not a number','number'),children:[]}]),{}),/number/);
  assert(cases.find(item=>item.name==='quoted and angle-bracket value').code.includes('&lt;fine&gt;'),'Comparison text is escaped for XML');
- console.log('Condition checks passed (25 rule/repeat cases, draft validation, numeric validation, and XML escaping).');
+ console.log('Condition checks passed (27 rule/repeat cases, draft validation, numeric validation, and XML escaping).');
 }
 if(require.main===module)run();
 module.exports={cases};

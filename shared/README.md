@@ -137,6 +137,14 @@ Import recognizes negated tests, normalized comparisons, text functions, numeric
 
 The fallback preview preserves boolean, numeric, and node-set variable/parameter types, including relative node references, so false routing flags do not become truthy strings. `tests/conditions.js` holds portable compilation cases. To run the full import/builder browser checks against a supplied XSL without copying that file into the project, use `node tests/live-upload.cjs http://localhost:8001/ "path-to-source.xsl" conditions-browser.js`.
 
+## Creating conditions from scratch
+
+For a new condition, use the variable/rule bubbles or **Insert XPath condition**. Every IF branch, including branches inside Choose / Otherwise, also has **Use XPath**, which preserves its message while switching the rule to an expression editor. XPath is needed for complex functions and expressions involving local XSL variables. A referenced `$variable` or template parameter must already be defined in scope in the stylesheet; these controls create rules, not new XSL variable definitions.
+
+**Repeat / For Each** accepts an XML variable or **Custom XPath / relative path**. Use a full path for a top-level repeat and a relative path such as `shelving_location/string` inside an item repeat. Custom paths are saved with the message, support Undo/Redo, and are checked for XPath syntax before generation. They must select XML nodes.
+
+The scratch-creation browser check starts with a blank message, recreates every IF, WHEN, and FOR EACH expression from the supplied XSL through the UI, checks that each expression exports unchanged, and tests nested relative repeats and invalid input. Run `node tests/live-upload.cjs http://127.0.0.1:8001/ "path-to-source.xsl" conditions-from-scratch-browser.js`. The supplied source stays outside the repository. These checks preserve rule expressions; they do not recreate the supplied stylesheet's helper template or variable definitions.
+
 ## Generated XSL attribution
 
 Every generated stylesheet includes this comment near the top, after any XML declaration:

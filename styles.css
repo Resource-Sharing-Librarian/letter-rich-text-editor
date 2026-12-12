@@ -1363,6 +1363,7 @@ textarea[aria-invalid="true"] {
 .email-xpath-condition { display: grid; gap: 6px; min-width: 0; width: 100%; }
 .email-xpath-condition textarea { box-sizing: border-box; font: .85rem/1.5 Consolas,monospace; width: 100%; min-width: 0; resize: vertical; }
 .email-xpath-condition small { color: #52677b; }
+.email-condition-sentence [data-email-repeat-xpath] { box-sizing: border-box; flex: 1 1 20rem; min-width: 0; max-width: 100%; font: .85rem/1.5 Consolas,monospace; }
 .email-condition-actions [data-email-add-rule] { font-size: .75rem; }
 .email-condition-inline-actions { display: inline-flex; flex-wrap: wrap; gap: 7px; }
 .email-condition-inline-actions button { font-size: .7rem; }
