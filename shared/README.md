@@ -139,11 +139,15 @@ The fallback preview preserves boolean, numeric, and node-set variable/parameter
 
 ## Creating conditions from scratch
 
-For a new condition, use the variable/rule bubbles or **Insert XPath condition**. Every IF branch, including branches inside Choose / Otherwise, also has **Use XPath**, which preserves its message while switching the rule to an expression editor. XPath is needed for complex functions and expressions involving local XSL variables. A referenced `$variable` or template parameter must already be defined in scope in the stylesheet; these controls create rules, not new XSL variable definitions.
+For a new condition, use the variable/rule bubbles or **Insert complex condition**. Complex conditions compare two editable values. Each value can be a Variable, Text, Number, Trim spaces, Join text, Text before/after, Text length, Number of items, Number value, or Text value. Functions contain their own nested value bubbles. Join text supports adding and removing text parts, and literal list values can be pasted and edited directly. Combine these comparisons with existing AND, OR, and NOT controls and Choose / Otherwise branches.
+
+Every IF branch also has **Use value bubbles** and **Use XPath**, preserving its message while changing the rule controls. Imported compound boolean variables such as courier-routing flags expand into their editable rule groups, and literal list definitions become editable text values. The original source remains unchanged until edited. Existing variable definitions and helper templates remain in the stylesheet; these controls do not create new XSL variable definitions. Unsupported expressions keep their original XPath rather than being silently converted. XPath remains available for advanced expressions outside the supported bubble functions.
 
 **Repeat / For Each** accepts an XML variable or **Custom XPath / relative path**. Use a full path for a top-level repeat and a relative path such as `shelving_location/string` inside an item repeat. Custom paths are saved with the message, support Undo/Redo, and are checked for XPath syntax before generation. They must select XML nodes.
 
 The scratch-creation browser check starts with a blank message, recreates every IF, WHEN, and FOR EACH expression from the supplied XSL through the UI, checks that each expression exports unchanged, and tests nested relative repeats and invalid input. Run `node tests/live-upload.cjs http://127.0.0.1:8001/ "path-to-source.xsl" conditions-from-scratch-browser.js`. The supplied source stays outside the repository. These checks preserve rule expressions; they do not recreate the supplied stylesheet's helper template or variable definitions.
+
+Run `node tests/live-upload.cjs http://127.0.0.1:8001/ "path-to-source.xsl" complex-condition-browser.js` to check expanded courier-routing rules and build a nested list-membership condition using only bubble controls. The comparison matrix also edits the imported complex bubbles before comparing the resulting XSL against the original using the independent XSLT engine.
 
 ## Generated XSL attribution
 

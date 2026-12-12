@@ -1363,6 +1363,16 @@ textarea[aria-invalid="true"] {
 .email-xpath-condition { display: grid; gap: 6px; min-width: 0; width: 100%; }
 .email-xpath-condition textarea { box-sizing: border-box; font: .85rem/1.5 Consolas,monospace; width: 100%; min-width: 0; resize: vertical; }
 .email-xpath-condition small { color: #52677b; }
+.email-comparison-bubbles, .email-value-bubbles { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; min-width: 0; max-width: 100%; }
+.email-value-bubbles { display: inline-flex; padding: 6px; border-radius: 16px; background: #e3edf7; border: 1px solid #bbcee0; }
+.email-value-bubbles .email-value-bubbles { background: #f7faff; }
+.email-value-bubbles select, .email-value-bubbles input, .email-value-bubbles textarea { box-sizing: border-box; max-width: 100%; min-width: 0; width: auto; margin: 0; }
+.email-value-bubbles .email-condition-bubble { padding: 6px 10px; border: 1px solid #54708b; border-radius: 16px; background: #54708b; color: white; }
+.email-value-bubbles .email-value-field { background: var(--accent); border-color: var(--accent); max-width: min(32rem,100%); }
+.email-value-bubbles .email-value-literal { background: white; color: #17324d; min-width: min(10rem,100%); }
+.email-value-bubbles textarea.email-value-literal { width: 100%; min-height: 6rem; resize: vertical; }
+.email-value-bubbles option { background: white; color: #17324d; }
+.email-comparison-bubbles > .email-condition-rule-select { width: auto; max-width: 100%; }
 .email-condition-sentence [data-email-repeat-xpath] { box-sizing: border-box; flex: 1 1 20rem; min-width: 0; max-width: 100%; font: .85rem/1.5 Consolas,monospace; }
 .email-condition-actions [data-email-add-rule] { font-size: .75rem; }
 .email-condition-inline-actions { display: inline-flex; flex-wrap: wrap; gap: 7px; }

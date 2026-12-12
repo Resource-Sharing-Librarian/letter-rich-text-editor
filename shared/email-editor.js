@@ -326,7 +326,14 @@
       tokenLabels[key] = metadataTokens[key].label;
       return key;
     }
-    function parseSourceRule(input, depth = 0) {
+    function ruleBinding(name,context) {
+      for(let anchor=context;anchor?.parentNode;anchor=anchor.parentNode){
+        for(let sibling=anchor.previousSibling;sibling;sibling=sibling.previousSibling)
+          if(sibling.namespaceURI===xslNamespace && ['variable','param'].includes(sibling.localName) && sibling.getAttribute('name')===name)return sibling;
+      }
+      return Array.from(xml.documentElement.children).find(node=>node.namespaceURI===xslNamespace && ['variable','param'].includes(node.localName) && node.getAttribute('name')===name);
+    }
+    function parseSourceRule(input, depth = 0, context = null) {
       if (depth > 30) return {expression:String(input).trim()};
       let text = input.trim();
       function split(operator) {
@@ -347,8 +354,12 @@
         for (let i=0;i<text.length;i++) {const c=text[i]; if(quote){if(c===quote)quote='';continue;} if(c==="'"||c==='"'){quote=c;continue;} if(c==='(')level++;else if(c===')')level--;if(level===0&&i<text.length-1){encloses=false;break;}}
         if (!encloses) break; text=text.slice(1,-1).trim();
       }
-      for (const join of ['or','and']) {const parts=split(join);if(parts){const children=parts.map(part=>parseSourceRule(part,depth+1));return children.every(Boolean)?{join,children}:null;}}
-      if (text.startsWith('not(') && text.endsWith(')')) return {not:parseSourceRule(text.slice(4,-1),depth+1)};
+      for (const join of ['or','and']) {const parts=split(join);if(parts){const children=parts.map(part=>parseSourceRule(part,depth+1,context));return children.every(Boolean)?{join,children}:null;}}
+      if (text.startsWith('not(') && text.endsWith(')')) return {not:parseSourceRule(text.slice(4,-1),depth+1,context)};
+      if(/^\$[\w.-]+$/.test(text) && context){
+        const binding=ruleBinding(text.slice(1),context),select=binding?.getAttribute('select') || '';
+        if(!/^\s*['"]/.test(select) && /\s(?:and|or)\s|^(?:contains|starts-with|not|boolean)\(|[=!<>]/.test(select))return parseSourceRule(select,depth+1,binding);
+      }
       const normalized = text.match(/^normalize-space\(([^()]+)\)\s*(!=|=)\s*(['"])(.*?)\3$/);
       if (normalized) {const field=sourceField(normalized[1].trim());if(field)return {field,operator:normalized[4]===''?(normalized[2]==='!='?'notEmpty':'empty'):(normalized[2]==='!='?'notEquals':'equals'),value:normalized[4]};}
       const textFunction = text.match(/^(contains|starts-with)\(\s*(?:normalize-space\(([^()]+)\)|([\w$./\[\]:-]+))\s*,\s*(['"])(.*?)\4\s*\)$/);
@@ -360,11 +371,12 @@
         const operator=({'>':'greater','<':'less','>=':'greaterOrEqual','<=':'lessOrEqual'})[match[2]] || (match[5]!==undefined?(match[2]==='='?'numericEquals':'numericNotEquals'):(match[2]==='='?'equalsExactly':'notEqualsExactly'));
         return {field,operator,value};
       }
-      const field=sourceField(text); return field?{field,operator:text.startsWith('$')?'booleanTrue':'exists',value:''}:{expression:text};
+      const field=sourceField(text);
+      return field?{field,operator:text.startsWith('$')?'booleanTrue':'exists',value:''}:parseBubbleComparison(text,sourceField,name=>ruleBinding(name,context)?.getAttribute('select')) || {expression:text};
     }
     function editableSourceCondition(node) {
       if (!['if','when'].includes(node.localName)) return null;
-      return parseSourceRule(node.getAttribute('test') || '');
+      return parseSourceRule(node.getAttribute('test') || '',0,node);
     }
     function section(node, border, padding) {
       const key = 'source-' + sourceFragments.size;
@@ -448,7 +460,7 @@
     catch (error) { sourceFragments.clear(); previousFragments.forEach((value,key) => sourceFragments.set(key,value)); throw error; }
     if (!nextXsl && !preserveBody) { sourceFragments.clear(); originalAssets.fragments.forEach((value,key) => sourceFragments.set(key,value)); }
     const ruleFields={};
-    function retainRuleFields(tree) {if(!tree)return;if(tree.field && metadataTokens[tree.field])ruleFields[tree.field]=metadataTokens[tree.field];if(tree.not)retainRuleFields(tree.not);for(const child of tree.children||[])retainRuleFields(child);}
+    function retainRuleFields(tree) {if(!tree || typeof tree!=='object')return;if(tree.field && metadataTokens[tree.field])ruleFields[tree.field]=metadataTokens[tree.field];for(const value of Object.values(tree))if(Array.isArray(value))value.forEach(retainRuleFields);else if(value && typeof value==='object')retainRuleFields(value);}
     for(const fragment of sourceFragments.values()){retainRuleFields(fragment.editableCondition);if(fragment.repeatField)ruleFields[fragment.repeatField]=metadataTokens[fragment.repeatField];}
     // Commit both documents together only after both have been validated.
     sessionXsl = nextXsl;
@@ -531,6 +543,71 @@
     }).join('');
   }
 
+  const valueFunctions = {
+    'normalize-space':{label:'Trim spaces',arity:1},concat:{label:'Join text',arity:2,more:true},
+    'substring-before':{label:'Text before',arity:2},'substring-after':{label:'Text after',arity:2},
+    'string-length':{label:'Text length',arity:1},count:{label:'Number of items',arity:1},
+    number:{label:'Number value',arity:1},string:{label:'Text value',arity:1}
+  };
+  const comparisonRules = {equals:'equals',notEquals:'does not equal',contains:'contains',startsWith:'starts with',endsWith:'ends with',greater:'is greater than',less:'is less than',greaterOrEqual:'is at least',lessOrEqual:'is at most',true:'is true / exists',false:'is false / missing'};
+  const blankComparison=()=>({comparison:{left:{field:''},operator:'equals',right:{text:''}}});
+  function xpathText(value){value=String(value);return value.includes("'")?'concat('+value.split("'").map(part=>"'"+part+"'").join(',"\'",')+')':"'"+value+"'";}
+  function splitArguments(text){
+    const result=[];let level=0,quote='',start=0;
+    for(let index=0;index<text.length;index++){const char=text[index];if(quote){if(char===quote)quote='';continue;}if(char==="'"||char==='"'){quote=char;continue;}if(char==='('||char==='[')level++;else if(char===')'||char===']')level--;else if(char===','&&level===0){result.push(text.slice(start,index).trim());start=index+1;}}
+    result.push(text.slice(start).trim());return result;
+  }
+  function parseBubbleComparison(expression,registerField,resolveBinding=()=>null){
+    function operand(text,depth=0){
+      if(depth>25)return null;text=text.trim();
+      if(/^'[^']*'$|^"[^"]*"$/.test(text))return {text:text.slice(1,-1)};
+      if(/^-?\d+(?:\.\d+)?$/.test(text))return {number:text};
+      const call=text.match(/^([\w-]+)\(([\s\S]*)\)$/);
+      if(call && valueFunctions[call[1]]){const args=splitArguments(call[2]).map(part=>operand(part,depth+1));return args.every(Boolean)?{call:call[1],args}:null;}
+      if(/^\$[\w.-]+$/.test(text)){const binding=resolveBinding(text.slice(1));if(binding && /^'[^']*'$|^"[^"]*"$/.test(binding.trim()))return {text:binding.trim().slice(1,-1)};}
+      const key=registerField(text);return key?{field:key}:null;
+    }
+    const text=expression.trim();
+    const call=text.match(/^(contains|starts-with|boolean)\(([\s\S]*)\)$/);
+    if(call){const args=splitArguments(call[2]).map(value=>operand(value));if(args.every(Boolean) && args.length===(call[1]==='boolean'?1:2))return {comparison:{left:args[0],operator:({contains:'contains','starts-with':'startsWith',boolean:'true'})[call[1]],right:args[1] || {text:''}}};}
+    let level=0,quote='';
+    for(let index=0;index<text.length;index++){
+      const char=text[index];if(quote){if(char===quote)quote='';continue;}if(char==="'"||char==='"'){quote=char;continue;}if(char==='('||char==='[')level++;else if(char===')'||char===']')level--;
+      if(level===0 && /[=!<>]/.test(char)){
+        const symbol=/^(?:!=|>=|<=|=|>|<)/.exec(text.slice(index))?.[0];if(!symbol)return null;
+        const left=operand(text.slice(0,index)),right=operand(text.slice(index+symbol.length));
+        return left&&right?{comparison:{left,right,operator:({'=':'equals','!=':'notEquals','>':'greater','<':'less','>=':'greaterOrEqual','<=':'lessOrEqual'})[symbol]}}:null;
+      }
+    }
+    return null;
+  }
+  function compileBubbleValue(value,depth=0){
+    if(!value || depth>25)throw new Error('Choose a value for this bubble.');
+    if(Object.hasOwn(value,'field')){if(!metadataTokens[value.field])throw new Error('Choose a variable for this bubble.');return fieldPath(metadataTokens[value.field]);}
+    if(Object.hasOwn(value,'text'))return xpathText(value.text);
+    if(Object.hasOwn(value,'number')){if(!String(value.number).trim() || !Number.isFinite(Number(value.number)))throw new Error('Enter a number in this bubble.');return String(Number(value.number));}
+    const fn=valueFunctions[value.call];if(!fn || !Array.isArray(value.args) || value.args.length<fn.arity || (!fn.more && value.args.length!==fn.arity))throw new Error('Complete the value bubbles.');
+    return value.call+'('+value.args.map(arg=>compileBubbleValue(arg,depth+1)).join(', ')+')';
+  }
+  function parseBubbleTree(expression,registerField,resolveBinding=()=>null,depth=0){
+    if(depth>25)return null;let text=expression.trim();
+    function split(operator){let level=0,quote='',start=0;const parts=[];for(let index=0;index<text.length;index++){const char=text[index];if(quote){if(char===quote)quote='';continue;}if(char==="'"||char==='"'){quote=char;continue;}if(char==='('||char==='[')level++;else if(char===')'||char===']')level--;if(!level && text.slice(index,index+operator.length)===operator && /\s/.test(text[index-1]||'') && /\s/.test(text[index+operator.length]||'')){parts.push(text.slice(start,index));start=index+operator.length;index=start-1;}}if(!parts.length)return null;parts.push(text.slice(start));return parts;}
+    while(text.startsWith('(') && text.endsWith(')')){let level=0,quote='',whole=true;for(let index=0;index<text.length;index++){const char=text[index];if(quote){if(char===quote)quote='';continue;}if(char==="'"||char==='"'){quote=char;continue;}if(char==='(')level++;else if(char===')')level--;if(!level && index<text.length-1){whole=false;break;}}if(!whole)break;text=text.slice(1,-1).trim();}
+    const parse=value=>parseBubbleTree(value,registerField,resolveBinding,depth+1);
+    for(const join of ['or','and']){const parts=split(join);if(parts){const children=parts.map(parse);return children.every(Boolean)?{join,children}:null;}}
+    if(text.startsWith('not(') && text.endsWith(')')){const child=parse(text.slice(4,-1));return child?{not:child}:null;}
+    if(/^\$[\w.-]+$/.test(text)){const binding=resolveBinding(text.slice(1));if(binding && !/^\s*['"]/.test(binding) && /\s(?:and|or)\s|^(?:contains|starts-with|not|boolean)\(|[=!<>]/.test(binding))return parse(binding);}
+    return parseBubbleComparison(text,registerField,resolveBinding) || parseBubbleComparison('boolean('+text+')',registerField,resolveBinding);
+  }
+  function compileBubbleComparison(rule){
+    if(!comparisonRules[rule.operator])throw new Error('Choose a comparison rule.');
+    const left=compileBubbleValue(rule.left);
+    if(['true','false'].includes(rule.operator))return (rule.operator==='false'?'not(boolean(':'boolean(')+left+(rule.operator==='false'?'))':')');
+    const right=compileBubbleValue(rule.right);
+    if(['contains','startsWith'].includes(rule.operator))return (rule.operator==='contains'?'contains':'starts-with')+'('+left+', '+right+')';
+    if(rule.operator==='endsWith')return 'substring('+left+', string-length('+left+') - string-length('+right+') + 1) = '+right;
+    return left+' '+({equals:'=',notEquals:'!=',greater:'>',less:'<',greaterOrEqual:'>=',lessOrEqual:'<='})[rule.operator]+' '+right;
+  }
   function conditionVariableOptions() {
     const frequent = recommendedMetadata().filter(key=>Object.hasOwn(metadataTokens,key));
     const frequentKeys = new Set(frequent);
@@ -553,9 +630,9 @@
     return '';
   }
   function conditionSource(condition) {
-    if (condition && (condition.join || condition.not || Object.hasOwn(condition,'expression'))) {
+    if (condition && (condition.join || condition.not || condition.comparison || Object.hasOwn(condition,'expression'))) {
       let rule='true()';try {rule=compileConditionTree(condition);}catch(_) { /* Draft conditions remain editable. */ }
-      return {kind:'section',sectionTag:'if',label:'Condition: '+(condition.join?'Combined rules':condition.not?'NOT rule':'XPath rule'),summary:'Edit this condition and the message below.',rule,markup:'',opening:'<xsl:if test="'+escapeAttribute(rule)+'">',closing:'</xsl:if>'};
+      return {kind:'section',sectionTag:'if',label:'Condition: '+(condition.join?'Combined rules':condition.not?'NOT rule':condition.comparison?'Value comparison':'XPath rule'),summary:'Edit this condition and the message below.',rule,markup:'',opening:'<xsl:if test="'+escapeAttribute(rule)+'">',closing:'</xsl:if>'};
     }
     if (!condition || (condition.field !== '' && !Object.hasOwn(metadataTokens,condition.field)) || (condition.operator !== '' && !Object.hasOwn(conditionOperators,condition.operator))) return null;
     if (!condition.field || !condition.operator) return {kind:'section',sectionTag:'if',label:'Condition: Blank condition',summary:'Choose a variable and rule in the bubbles.',rule:'false()',markup:'',opening:'<xsl:if test="false()">',closing:'</xsl:if>'};
@@ -598,6 +675,7 @@
   }
   function compileConditionTree(tree,depth=0) {
     if (!tree || depth>30) throw new Error('This condition is too deeply nested.');
+    if(tree.comparison)return compileBubbleComparison(tree.comparison);
     if (Object.hasOwn(tree,'expression')) {
       return validateXPath(tree.expression);
     }
@@ -620,7 +698,7 @@
   }
   function conditionTools() {
     return '<h3 class="email-tools-heading">Insert condition</h3><p>Insert a blank section, then fill in its bubbles in the document.</p>'
-      + '<div class="email-condition-controls"><button type="button" data-email-add-condition="if">Insert IF condition</button><button type="button" data-email-add-condition="choose">Insert Choose / Otherwise</button><button type="button" data-email-add-condition="repeat">Insert Repeat / For Each</button><button type="button" data-email-add-condition="xpath">Insert XPath condition</button></div>';
+      + '<div class="email-condition-controls"><button type="button" data-email-add-condition="if">Insert IF condition</button><button type="button" data-email-add-condition="visual">Insert complex condition</button><button type="button" data-email-add-condition="choose">Insert Choose / Otherwise</button><button type="button" data-email-add-condition="repeat">Insert Repeat / For Each</button><button type="button" data-email-add-condition="xpath">Insert XPath condition</button></div>';
   }
 
   function metadataTools() {
@@ -1275,7 +1353,7 @@
       body.append(makeNodes(node.children || [], layoutMode));
       const editableTree = node.condition || node.ruleCondition || source.editableCondition;
       const candidate = node.condition || (source.sectionTag === 'if' && !node.ruleCondition ? editableTree : null);
-      const initialCondition = candidate && !candidate.join && !candidate.not && !Object.hasOwn(candidate,'expression') ? candidate : null;
+      const initialCondition = candidate && !candidate.join && !candidate.not && !candidate.comparison && !Object.hasOwn(candidate,'expression') ? candidate : null;
       if (initialCondition) {
         heading.classList.add('email-condition-heading-editable');
         const sentence = document.createElement('div'); sentence.className = 'email-condition-sentence';
@@ -1363,12 +1441,44 @@
           if(remove){const button=document.createElement('button');button.type='button';button.textContent='Remove rule';button.dataset.emailRemoveRule='';button.addEventListener('click',remove);controls.append(button);}
           return controls;
         }
+        function valueControls(value,depth=0){
+          const wrapper=document.createElement('span');wrapper.className='email-value-bubbles';
+          const kind=Object.hasOwn(value,'field')?'field':Object.hasOwn(value,'text')?'text':Object.hasOwn(value,'number')?'number':value.call;
+          const mode=document.createElement('select');mode.dataset.emailValueKind='';mode.setAttribute('aria-label','Value type');mode.className='email-condition-bubble email-value-kind';
+          for(const [key,label] of [['field','Variable'],['text','Text'],['number','Number'],...Object.entries(valueFunctions).filter(([key])=>depth<24 || key===kind).map(([key,fn])=>[key,fn.label])]){const option=document.createElement('option');option.value=key;option.textContent=label;mode.append(option);}mode.value=kind;wrapper.append(mode);
+          mode.addEventListener('change',event=>{
+            event.stopPropagation();const old=JSON.parse(JSON.stringify(value));Object.keys(value).forEach(key=>delete value[key]);
+            Object.assign(value,mode.value==='field'?{field:''}:mode.value==='text'?{text:''}:mode.value==='number'?{number:''}:{call:mode.value,args:Array.from({length:valueFunctions[mode.value].arity},(_,index)=>index?{text:''}:old)});rebuildTree();
+          });
+          if(kind==='field'){
+            const select=document.createElement('select');select.dataset.emailValueField='';select.className='email-condition-bubble email-value-field';select.setAttribute('aria-label','Value variable');select.innerHTML=conditionVariableOptions();select.value=value.field;
+            select.addEventListener('change',event=>{event.stopPropagation();value.field=select.value;updateTree();});wrapper.append(select);
+          }else if(kind==='text' || kind==='number'){
+            const input=document.createElement(kind==='text' && String(value.text).length>80?'textarea':'input');if(input.tagName==='INPUT')input.type='text';input.dataset.emailValueLiteral=kind;input.className='email-condition-bubble email-value-literal';input.setAttribute('aria-label',kind==='text'?'Text value':'Number value');input.value=value[kind];input.placeholder=kind==='text'?'Enter text':'Enter number';if(kind==='number')input.inputMode='decimal';
+            input.addEventListener('input',event=>{event.stopPropagation();value[kind]=input.value;updateTree();});wrapper.append(input);
+          }else{
+            value.args.forEach((arg,index)=>{if(index){const separator=document.createElement('span');separator.textContent=kind==='concat'?'+':'using';separator.setAttribute('aria-hidden','true');wrapper.append(separator);}wrapper.append(valueControls(arg,depth+1));
+              if(valueFunctions[kind].more && value.args.length>2){const remove=document.createElement('button');remove.type='button';remove.textContent='×';remove.title='Remove text part';remove.setAttribute('aria-label','Remove text part');remove.addEventListener('click',()=>{value.args.splice(index,1);rebuildTree();});wrapper.append(remove);}
+            });
+            if(valueFunctions[kind].more){const add=document.createElement('button');add.type='button';add.textContent='+ Text part';add.dataset.emailAddValuePart='';add.addEventListener('click',()=>{value.args.push({text:''});rebuildTree();});wrapper.append(add);}
+          }
+          return wrapper;
+        }
         function treeControls(item,depth=0,remove=null) {
           if (item.not) {
             const wrapper=document.createElement('div');wrapper.className='email-condition-logic-group';
             const label=document.createElement('strong');label.textContent='NOT';
             const unwrap=document.createElement('button');unwrap.type='button';unwrap.textContent='Remove NOT';unwrap.addEventListener('click',()=>replaceRule(item,item.not));
             wrapper.append(label,unwrap,treeControls(item.not,depth+1));return wrapper;
+          }
+          if(item.comparison){
+            const wrapper=document.createElement('div');wrapper.className='email-comparison-bubbles';wrapper.dataset.emailComparison='';
+            wrapper.append(valueControls(item.comparison.left));
+            const operator=document.createElement('select');operator.className='email-condition-bubble email-condition-rule-select';operator.dataset.emailComparisonOperator='';operator.setAttribute('aria-label','Comparison rule');
+            for(const [key,label] of Object.entries(comparisonRules)){const option=document.createElement('option');option.value=key;option.textContent=label;operator.append(option);}operator.value=item.comparison.operator;
+            operator.addEventListener('change',event=>{event.stopPropagation();item.comparison.operator=operator.value;rebuildTree();});wrapper.append(operator);
+            if(!['true','false'].includes(item.comparison.operator))wrapper.append(valueControls(item.comparison.right));
+            wrapper.append(ruleActions(item,remove));return wrapper;
           }
           if (Object.hasOwn(item,'expression')) {
             const wrapper=document.createElement('label');wrapper.className='email-xpath-condition';wrapper.textContent='XPath condition';
@@ -1441,6 +1551,15 @@
       }
       const actions=document.createElement('div');actions.className='email-condition-actions';
       if (['if','when'].includes(source.sectionTag)) {
+        const bubbles=document.createElement('button');bubbles.type='button';bubbles.textContent='Use value bubbles';bubbles.dataset.emailRuleBubbles='';
+        bubbles.addEventListener('click',()=>{
+          const saved=readNodes({childNodes:[section]})[0],current=saved.condition || saved.ruleCondition || source.editableCondition;
+          let next=blankComparison();
+          if(current?.comparison || current?.join || current?.not)next=current;
+          else {let test='';try{test=current?compileConditionTree(current):source.rule || '';}catch(_){}const parsed=parseBubbleTree(test,path=>Object.keys(metadataTokens).find(key=>metadataTokens[key].paths.includes(path)));if(parsed)next=parsed;else if(test){bubbles.textContent='Keep XPath: expression is not supported by bubbles';return;}}
+          if(saved.section || saved.branch)saved.ruleCondition=next;else saved.condition=next;
+          const replacement=makeSection(saved,layoutMode);section.replaceWith(replacement);sync();
+        });actions.append(bubbles);
         const xpath=document.createElement('button');xpath.type='button';xpath.textContent='Use XPath';xpath.dataset.emailRuleXpath='';
         xpath.addEventListener('click',()=>{
           const saved=readNodes({childNodes:[section]})[0];
@@ -1998,7 +2117,7 @@
       const condition = {field:'',operator:'',value:''};
       const blank=()=>[{tag:'p',children:[{tag:'br'}]}];
       const kind=insertButton.dataset.emailAddCondition;
-      const node=kind==='choose' ? {branch:'choose',children:[{branch:'when',ruleCondition:condition,children:blank()},{branch:'otherwise',children:blank()}]} : kind==='repeat' ? {repeat:'',children:blank()} : {condition:kind==='xpath'?{expression:''}:condition,children:blank()};
+      const node=kind==='choose' ? {branch:'choose',children:[{branch:'when',ruleCondition:condition,children:blank()},{branch:'otherwise',children:blank()}]} : kind==='repeat' ? {repeat:'',children:blank()} : {condition:kind==='visual'?blankComparison():kind==='xpath'?{expression:''}:condition,children:blank()};
       const section = makeSection(node, false);
       focusSelection();
       const selection = window.getSelection();

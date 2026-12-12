@@ -275,6 +275,14 @@
             {
               "tag": "button",
               "attributes": {
+                "data-email-add-condition": "visual",
+                "type": "button"
+              },
+              "text": "Insert complex condition"
+            },
+            {
+              "tag": "button",
+              "attributes": {
                 "data-email-add-condition": "choose",
                 "type": "button"
               },
@@ -863,7 +871,7 @@
               "text": ""
             }
           ],
-          "markupHash": "54ba2797ab970bbf94b90422ede5ed5976ba4ae99197fe3a25606ecb8f4c7824"
+          "markupHash": "cd008e5b0ac799ebf7ac7c1b768f7361471acc3c26d4d0a2a60c754b7bae7a8d"
         }
       ],
       "previewButtons": [

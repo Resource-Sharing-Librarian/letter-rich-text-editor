@@ -41,6 +41,8 @@
    text.append(document.createTextNode('[editor-check]'));
   }
   pane.dispatchEvent(new Event('input',{bubbles:true}));
+  // Exercise expanded complex rules as well as literal message edits.
+  for(const input of pane.querySelectorAll('[data-email-comparison] [data-email-value-literal]'))input.dispatchEvent(new Event('input',{bubbles:true}));
   const state={letterType:'upload-xsl-xml',emailBody:group.querySelector('[name="emailBody"]').value};
   const generated=await getTemplateText(state);
   assert(generated.includes('[editor-check]'),'The comparison tests edited/generated code, not only unchanged passthrough');
