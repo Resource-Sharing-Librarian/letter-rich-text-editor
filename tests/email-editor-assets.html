@@ -91,7 +91,7 @@
       const content = document.createElement('template'); content.innerHTML = curated.composeQuestions('<div data-email-editor></div>', template); return content.content;
     };
     let curatedUi = curatedMarkup();
-    assert(!curatedUi.querySelector('.email-recommended-metadata') && curatedUi.querySelector('[data-email-metadata-field]').size===8 && curatedUi.querySelector('[data-email-metadata-field]').options.length>2, 'Variables appear only in the searchable visible list');
+    assert(!curatedUi.querySelector('.email-recommended-metadata') && curatedUi.querySelector('[data-email-variable-results]').getAttribute('role')==='listbox' && curatedUi.querySelector('[data-email-metadata-field]').options.length>2, 'Variables appear only in the searchable visible list');
     curated.applySessionSources('', '<notification_data><extra_field>Extra</extra_field><blank_field/></notification_data>');
     curatedUi = curatedMarkup();
     assert(!curatedUi.querySelector('.email-recommended-metadata'), 'Pasting XML does not restore recommended buttons');
@@ -111,8 +111,8 @@
     assert(!metadataMarkup.includes('<xsl:text>Title') && metadataMarkup.includes('select="notification_data/title"'), 'Metadata inserts compile only the XML value and no caption');
     assert(firstPane.querySelector('.email-label-token').textContent.endsWith(' Label'), 'Separate Alma labels keep their Label suffix');
     const delivery = window.letterModules['document-delivery-notification-letter'];
-    await delivery.prepareEditorAssets({templateFile:delivery.definition.templateFile,sampleFile:Object.values(delivery.previewSamples)[0].file,loadText:async file => (await fetch(new URL(file, location.origin + '/'),{cache:'no-store'})).text()});
-    const startingSource=await (await fetch(new URL(delivery.definition.templateFile,location.origin+'/'),{cache:'no-store'})).text();
+    await delivery.prepareEditorAssets({templateFile:delivery.definition.templateFile,sampleFile:Object.values(delivery.previewSamples)[0].file,loadText:async file => (await fetch(new URL(file, new URL('../',location.href)),{cache:'no-store'})).text()});
+    const startingSource=await (await fetch(new URL(delivery.definition.templateFile,new URL('../',location.href)),{cache:'no-store'})).text();
     assert(delivery.defaultEmailBody.includes('Your request for a digital version of the following material has been completed.') && delivery.defaultEmailBody.includes('Delete all but the one your campus uses'),'The user-authored message is the starting default');
     const startingMount=document.createElement('form');
     startingMount.innerHTML=delivery.composeQuestions('<template data-letter-questions><div data-email-editor></div></template>',template).replace('<template data-letter-questions>','').replace('</template>','');document.body.append(startingMount);delivery.initializeQuestions(startingMount);
@@ -136,7 +136,7 @@
 
     delivery.resetQuestions({restoreSources:true});startingMount.remove();
     // Retain the extensive original-Alma import regressions independently of the new starting message.
-    await delivery.prepareEditorAssets({templateFile:delivery.definition.templateFile,sampleFile:Object.values(delivery.previewSamples)[0].file,loadText:async file => (await fetch(new URL(file===delivery.definition.templateFile?'./letters/document-delivery-notification-letter/alma-default.xsl':file,location.origin+'/'),{cache:'no-store'})).text()});
+    await delivery.prepareEditorAssets({templateFile:delivery.definition.templateFile,sampleFile:Object.values(delivery.previewSamples)[0].file,loadText:async file => (await fetch(new URL(file===delivery.definition.templateFile?'./letters/document-delivery-notification-letter/alma-default.xsl':file,new URL('../',location.href)),{cache:'no-store'})).text()});
     assert(delivery.defaultEmailBody.includes('"label":"your_request"') && delivery.defaultEmailBody.includes('"label":"sincerely"'), 'Document Delivery defaults must import the original Alma labels from its base XSL');
     assert(!delivery.defaultEmailBody.includes('Your request for a digital version of the following material has been completed.'), 'The old custom message must not replace the restored base XSL');
     assert(!delivery.defaultEmailBody.includes("Condition: ' '"), 'Literal XSL spacing is editable text rather than a misleading condition bubble');
@@ -307,15 +307,9 @@
     document.getElementById('editors').insertAdjacentHTML('beforeend',delivery.composeQuestions('<template data-letter-questions><div data-email-editor></div></template>',template).replace('<template data-letter-questions>','').replace('</template>',''));
     delivery.initializeQuestions(document.getElementById('editors'));
     const deliveryPane=document.querySelector('[data-letter-question="document-delivery-notification-letter"] .email-message-editor');
-    const sourceGate=document.querySelector('[data-email-source-question][data-letter-question="document-delivery-notification-letter"]');
-    const sourceGateChoice=sourceGate.querySelector('[data-email-use-sources]');
-    assert(deliveryPane.closest('[data-email-editor-step]').hidden && sourceGateChoice.required && sourceGateChoice.value==='no', 'The editor starts hidden with No selected by default');
-    sourceGateChoice.value='';
-    assert(delivery.handleFormSubmit().issue?.fields.includes('useExistingSources'),'An invalid empty choice still keeps the editor locked');
-    sourceGateChoice.value='no';sourceGateChoice.dispatchEvent(new Event('change',{bubbles:true}));
-    assert(deliveryPane.closest('[data-email-editor-step]').hidden,'Choosing No alone does not open the editor');
-    assert(delivery.handleFormSubmit().handled && !deliveryPane.closest('[data-email-editor-step]').hidden,'Submitting No opens the editor with default sources');
-    assert(delivery.handleFormSubmit().handled===false,'The next submit generates the email');
+    assert(!document.querySelector('[data-email-source-question][data-letter-question="document-delivery-notification-letter"]'),'Document Delivery has no source-choice question');
+    assert(!deliveryPane.closest('[data-email-editor-step]').hidden && delivery.handleFormSubmit().handled===false,'Document Delivery opens directly for editing');
+    assert(deliveryPane.closest('fieldset').querySelector('[data-email-toolbar-upload="xsl"]') && deliveryPane.closest('fieldset').querySelector('[data-email-toolbar-upload="xml"]'),'Document Delivery exposes both toolbar upload actions');
     const noSetupState={emailBody:JSON.stringify([{tag:'p',children:[{token:'department-email'}]}])};
     const noSetupCode=delivery.applyTemplateReplacements(defaultTemplate,noSetupState);
     const noSetupPreview=delivery.buildFallbackPreview(await (await fetch('../letters/document-delivery-notification-letter/sample-document-delivery-notification.xml')).text(),noSetupState,noSetupCode);
@@ -409,7 +403,7 @@
     const editedLink=Array.from(editedLinksDoc.querySelectorAll('a')).find(link=>link.textContent.includes(newCaption));
     assert(editedLink && editedLink.getElementsByTagNameNS('http://www.w3.org/1999/XSL/Transform','value-of')[0].getAttribute('select')==='notification_data/download_url_local','Editing the display wording keeps the original dynamic destination');
     assert(!editedLinksDoc.querySelector('parsererror') && !editedLinkCode.includes('email-link-display-text') && editedLinkCode.includes('&lt;item&gt;'),'Link captions compile as escaped text without exporting the editing bubble');
-    const sampleDeliveryXml=await (await fetch(new URL(Object.values(delivery.previewSamples)[0].file,location.origin+'/'),{cache:'no-store'})).text();
+    const sampleDeliveryXml=await (await fetch(new URL(Object.values(delivery.previewSamples)[0].file,new URL('../',location.href)),{cache:'no-store'})).text();
     const linkPreview=delivery.buildFallbackPreview(sampleDeliveryXml,linkState(),delivery.applyTemplateReplacements(defaultTemplate,linkState()));
     const previewDoc=new DOMParser().parseFromString(linkPreview,'text/html');
     assert(Array.from(previewDoc.querySelectorAll('a')).some(link=>link.textContent===newCaption && link.getAttribute('href').includes('auth=local')),'The preview displays the edited link text with its original URL: '+JSON.stringify(Array.from(previewDoc.querySelectorAll('a')).map(link=>({text:link.textContent,href:link.getAttribute('href')}))));
@@ -575,22 +569,13 @@
     const namedLinkState={loginMethod:'local',downloadLinkText:'View Digital Item',emailBody:deliveryGroup.querySelector('[name="emailBody"]').value};
     const namedLinkCode=delivery.renderEmailBody(namedLinkState.emailBody,namedLinkState);
     assert(namedLinks.every(([method])=>namedLinkCode.includes('notification_data/download_url_'+method)),'All three explicit link destinations survive export regardless of the selected login method');
-    sourceGateChoice.value='yes';sourceGateChoice.dispatchEvent(new Event('change',{bubbles:true}));
-    assert(deliveryPane.closest('[data-email-editor-step]').hidden,'Changing the source choice hides the editor until resubmission');
-    const sourceGateXsl=sourceGate.querySelector('[data-email-existing-xsl]');
-    sourceGateXsl.value='<broken>';sourceGateXsl.dispatchEvent(new Event('input',{bubbles:true}));
-    delivery.handleFormSubmit();
-    assert(!sourceGate.querySelector('[data-email-source-error]').hidden && deliveryPane.closest('[data-email-editor-step]').hidden,'Invalid pasted XSL prevents the editor opening');
-    sourceGateXsl.value=defaultTemplate;sourceGateXsl.dispatchEvent(new Event('input',{bubbles:true}));
-    delivery.handleFormSubmit();
-    assert(sourceGate.querySelector('[data-email-source-error]').hidden && !deliveryPane.closest('[data-email-editor-step]').hidden && delivery.getSessionTemplate()===defaultTemplate.replace(/\r\n/g,'\n').trim(),'Submitting Yes validates and applies pasted sources before opening the editor');
     const search=deliveryGroup.querySelector('[data-email-field-search]');
     const matches=deliveryGroup.querySelector('[data-email-metadata-field]');
     const bodyBeforeSearch=deliveryGroup.querySelector('[name="emailBody"]').value;
     search.value='title';search.dispatchEvent(new Event('input',{bubbles:true}));
     assert(matches.options.length>1 && Array.from(matches.options).filter(option=>option.value).every(option=>option.textContent.toLowerCase().includes('title')),'Typing title shows only matching XML variables');
     const searchEnter=new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true});search.dispatchEvent(searchEnter);
-    assert(searchEnter.defaultPrevented && document.activeElement===matches && matches.value,'Enter in search prevents form submission and focuses a matching variable');
+    assert(searchEnter.defaultPrevented && document.activeElement===deliveryGroup.querySelector('[data-email-variable-results]') && matches.value,'Enter in search prevents form submission and focuses a matching variable');
     assert(deliveryGroup.querySelector('[name="emailBody"]').value===bodyBeforeSearch,'Searching with Enter does not change the letter');
     search.value='no-such-field-xyz';search.dispatchEvent(new Event('input',{bubbles:true}));
     const noMatchEnter=new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true});search.dispatchEvent(noMatchEnter);

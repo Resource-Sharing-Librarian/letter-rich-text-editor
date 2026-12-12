@@ -10,7 +10,7 @@ Run `npm start` in this folder, or run `start-editor.ps1`. Open http://localhost
 
 ## Current workflow
 
-Select a letter, answer **Do you want to use existing XSL and XML?** (No by default), and click **Submit** to open the editor. Edit the message, then **Generate XSL** for code and a preview.
+The first letter choice is **Upload XSL and XML**: supply both sources and click **Submit** to open the editor. Choosing **Document Delivery Notification Letter** opens its editor immediately. Its **Upload XSL** and **Upload XML** bubbles sit beside **Replace With Alma Default XSL**. XSL uploads load a replacement message; XML uploads refresh variables and sample values while preserving message edits. Use **Generate XSL** for code and a preview.
 
 Document Delivery retains its custom starting message, original Alma default XSL, anonymized XML, header/footer support, and the current editing tools. Those tools include variables, labels, editable conditions, links, Email, Logo, hosted Image, Shipping Label, Return Label, barcodes, dynamic date examples, formatting, and tables.
 
@@ -25,3 +25,7 @@ See [the shared editor guide](shared/README.md) and [letter setup](letters/READM
 ## Validate
 
 Run `npm test`. It checks the fresh project's scope, the Document Delivery source assets and form, generated/preview XSL baselines, formatting, conditions, shared inserts, setup behavior, and independent editor state. Browser integration fixtures are at http://localhost:8001/tests/email-editor-assets.html and http://localhost:8001/tests/upload-editor.html .
+
+For an optional end-to-end check of the published site using installed Chrome and Node 22, run `node tests/live-upload.cjs`. It uses no npm dependencies and creates a temporary browser profile. Pass a different site URL as the first argument, or set `CHROME_PATH` for a different Chrome installation.
+
+Condition editing supports nested AND/OR/NOT groups, list membership, text matching, exact and numeric comparisons, Repeat / For Each, and custom XPath. Imported multi-mode letters retain their separate message branches. See the shared editor guide for details.

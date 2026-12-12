@@ -47,6 +47,8 @@
     let sampleDocumentText = null;
     let sourceChoiceSubmitted = false;
     let sourceChoiceMount = null;
+    let toolbarUploadsPending = 0;
+    let toolbarUploadEpoch = 0;
     const sourceQuestionSelector = `[data-email-source-question][data-letter-question="${options.letterId}"]`;
     const editorStepSelector = `[data-email-editor-step="${options.letterId}"]`;
 
@@ -54,13 +56,14 @@
       const step = sourceChoiceMount?.querySelector(editorStepSelector);
       if (!step) return;
       const active = selectedLetter === options.letterId;
-      step.hidden = !active || !sourceChoiceSubmitted;
+      const ready = options.toolbarSourceUploads || sourceChoiceSubmitted;
+      step.hidden = !active || !ready;
       const submit = document.querySelector('#submit-button');
       if (!submit) return;
       if (active) {
         submit.dataset.emailSubmitOwner = options.letterId;
-        submit.textContent = sourceChoiceSubmitted ? 'Generate XSL' : 'Submit';
-        submit.setAttribute('aria-label', sourceChoiceSubmitted ? 'Generate customized XSL' : 'Submit source choice');
+        submit.textContent = ready ? 'Generate XSL' : 'Submit';
+        submit.setAttribute('aria-label', ready ? 'Generate customized XSL' : 'Submit source choice');
       } else if (submit.dataset.emailSubmitOwner === options.letterId) {
         delete submit.dataset.emailSubmitOwner;
         submit.textContent = 'Submit';
@@ -88,6 +91,7 @@
     }
 
     function handleFormSubmit() {
+      if (options.toolbarSourceUploads) return toolbarUploadsPending ? {handled:true,issue:{fields:['emailBody'],message:'Please wait for the file to finish loading.'}} : {handled:false};
       if (!sourceChoiceMount || sourceChoiceSubmitted) return {handled:false};
       const question = sourceChoiceMount.querySelector(sourceQuestionSelector);
       if (Number(question.dataset?.emailFilesPending || 0)) return {handled:true, issue:{fields:['existingXsl','existingXml'], message:'Please wait for the selected files to finish loading.'}};
@@ -124,7 +128,7 @@
     ...Object.fromEntries(Object.entries(barcodeTokens).map(([key, value]) => [key, value.label])),
     ...Object.fromEntries(Object.entries(dateTokens).map(([key, value]) => [key, value.label]))
   };
-  const allowedTags = new Set(['p', 'div', 'br', 'strong', 'em', 'u', 's', 'sup', 'sub', 'span', 'ul', 'ol', 'li', 'a', 'table', 'thead', 'tbody', 'tfoot', 'tr', 'td', 'th']);
+  const allowedTags = new Set(['p', 'div', 'br', 'strong', 'em', 'u', 's', 'sup', 'sub', 'span', 'ul', 'ol', 'li', 'a', 'table', 'thead', 'tbody', 'tfoot', 'tr', 'td', 'th', 'html', 'body']);
   const fontSizes = { 1: '10px', 2: '13px', 3: '16px', 4: '18px', 5: '24px', 6: '32px', 7: '48px' };
   const colorPaletteGroups = [
     { label: 'Theme colors', colors: ['#003e7e', '#f78d1e', '#8050bd', '#007c83', '#31704f', '#b3422f', '#fff176', '#e9f1fa'] },
@@ -199,16 +203,17 @@
     return readable(label.toLowerCase()).trim().replace(/\s+/g, ' ') + ' Label';
   }
 
-  function discoverFields(xmlText) {
+  function discoverFields(xmlText, includeContainers = false) {
     const xml = new DOMParser().parseFromString(xmlText, 'application/xml');
     if (xml.querySelector('parsererror')) throw new Error('The selected letter sample XML could not be read.');
     const fields = {};
     function visit(element, path) {
       const current = path ? path + '/' + element.nodeName : element.nodeName;
-      if (!element.children.length) {
+      if (!element.children.length || includeContainers) {
         const key = 'xml-' + current.replace(/[^a-zA-Z0-9_-]/g, '-');
         fields[key] = {label: readable(element.localName), paths: [current]};
-      } else for (const child of element.children) visit(child, current);
+      }
+      for (const child of element.children) visit(child, current);
     }
     visit(xml.documentElement, '');
     return fields;
@@ -250,10 +255,16 @@
     return '';
   }
 
+  function editableRoot(xml) {
+    const root = Array.from(xml.getElementsByTagNameNS(xslNamespace,'template')).find(node => node.getAttribute('match') === '/');
+    if (root && root.querySelectorAll('.messageBody').length > 1) return root;
+    return xml.querySelector('.messageBody') || xml.querySelector('.messageArea') || xml.querySelector('body');
+  }
+
   function importDefaultBody(xslText) {
     const xml = new DOMParser().parseFromString(xslText, 'application/xml');
     if (xml.querySelector('parsererror')) throw new Error('The selected letter default XSL could not be read.');
-    const body = xml.querySelector('.messageBody') || xml.querySelector('.messageArea') || xml.querySelector('body');
+    const body = editableRoot(xml);
     if (!body) throw new Error('No editable message area was found in the selected letter XSL.');
     sourceFragments.clear();
     function describeValue(node) {
@@ -297,21 +308,25 @@
       const link = node.localName === 'a' ? node.cloneNode(true) : null;
       if (link) for (const attribute of Array.from(link.getElementsByTagNameNS(xslNamespace,'attribute'))) attribute.remove();
       const linkText = link ? link.textContent.replace(/@@([a-zA-Z0-9_ .-]+)@@/g,(_,key)=>readable(key.toLowerCase())).replace(/\s+/g,' ').trim() || 'URL' : '';
-      sourceFragments.set(key, {linkText,markup: new XMLSerializer().serializeToString(node), label: value?.metadata || sourceCaption(node), path:value?.path, kind: value ? 'metadata' : node.localName === 'a' ? 'link' : 'condition', details: value ? [] : sourceDetails(node)});
+      const kind = value ? 'metadata' : node.localName === 'a' ? 'link' : 'template';
+      const caption = node.localName === 'call-template' ? 'Template: ' + readable(node.getAttribute('name') || '')
+        : node.localName === 'variable' ? 'Variable: ' + readable(node.getAttribute('name') || '')
+        : node.localName === 'img' ? 'Image: ' + (node.getAttribute('alt') || node.getAttribute('src') || 'Image')
+        : 'Template: ' + readable(node.localName);
+      sourceFragments.set(key, {linkText,markup: new XMLSerializer().serializeToString(node), label: value?.metadata || caption, path:value?.path, kind, hidden:['attribute','head','style'].includes(node.localName), details: value ? [] : sourceDetails(node)});
       return {source: key};
     }
     function sourceField(path) {
-      if (path.startsWith('$')) path = Array.from(xml.getElementsByTagNameNS(xslNamespace,'variable')).find(item=>item.getAttribute('name') === path.slice(1))?.getAttribute('select');
-      if (!path || !/^\/?[\w.-]+(?:\/[\w.-]+)*$/.test(path)) return null;
+      if (!path || !/^(?:\$[\w.-]+|\/?[\w.-]+)(?:\[\d+\])?(?:\/[\w.-]+(?:\[\d+\])?)*$/.test(path)) return null;
       const existing = Object.entries(metadataTokens).find(([,field])=>field.paths.some(candidate=>candidate.replace(/^\//,'') === path.replace(/^\//,'')))?.[0];
       if (existing) return existing;
-      const key = 'xml-' + path.replace(/^\//,'').replace(/[^a-zA-Z0-9_-]/g,'-');
-      metadataTokens[key] = {label:options.describeValue?.(null,path) || (/url_list\/string$/.test(path) ? 'Additional URL' : readable(path.split('/').pop())),paths:[path]};
+      const key = (path.startsWith('$') ? 'xsl-' : 'xml-') + path.replace(/^\//,'').replace(/[^a-zA-Z0-9_-]/g,'-');
+      metadataTokens[key] = {label:options.describeValue?.(null,path) || (path==='.'?'Current Item':/url_list\/string$/.test(path) ? 'Additional URL' : readable(path.split('/').pop().replace(/^\$/,'')) + (path.startsWith('$') ? ' (XSL variable)' : '')),paths:[path]};
       tokenLabels[key] = metadataTokens[key].label;
       return key;
     }
     function parseSourceRule(input, depth = 0) {
-      if (depth > 30) return null;
+      if (depth > 30) return {expression:String(input).trim()};
       let text = input.trim();
       function split(operator) {
         let level=0, quote='', start=0; const parts=[];
@@ -332,16 +347,19 @@
         if (!encloses) break; text=text.slice(1,-1).trim();
       }
       for (const join of ['or','and']) {const parts=split(join);if(parts){const children=parts.map(part=>parseSourceRule(part,depth+1));return children.every(Boolean)?{join,children}:null;}}
-      const normalized = text.match(/^normalize-space\(([^()]+)\)\s*(!=|=)\s*(['"])\3$/);
-      if (normalized) {const field=sourceField(normalized[1].trim());return field?{field,operator:normalized[2]==='!='?'notEmpty':'empty',value:''}:null;}
-      const match=text.match(/^([\w$./:-]+)\s*(!=|=|>|<)\s*(?:'([^']*)'|"([^"]*)"|(-?\d+(?:\.\d+)?))$/);
+      if (text.startsWith('not(') && text.endsWith(')')) return {not:parseSourceRule(text.slice(4,-1),depth+1)};
+      const normalized = text.match(/^normalize-space\(([^()]+)\)\s*(!=|=)\s*(['"])(.*?)\3$/);
+      if (normalized) {const field=sourceField(normalized[1].trim());if(field)return {field,operator:normalized[4]===''?(normalized[2]==='!='?'notEmpty':'empty'):(normalized[2]==='!='?'notEquals':'equals'),value:normalized[4]};}
+      const textFunction = text.match(/^(contains|starts-with)\(\s*(?:normalize-space\(([^()]+)\)|([\w$./\[\]:-]+))\s*,\s*(['"])(.*?)\4\s*\)$/);
+      if (textFunction) {const field=sourceField((textFunction[2] || textFunction[3]).trim());if(field)return {field,operator:textFunction[1]==='contains'?'contains':'startsWith',value:textFunction[5],raw:!textFunction[2]};}
+      const match=text.match(/^([\w$./\[\]:-]+)\s*(!=|>=|<=|=|>|<)\s*(?:'([^']*)'|"([^"]*)"|(-?\d+(?:\.\d+)?))$/);
       if (match) {
         const field=sourceField(match[1]); if(!field)return null;
         const value=match[3]??match[4]??match[5];
-        const operator=match[2]==='>'?'greater':match[2]==='<'?'less':match[5]!==undefined?(match[2]==='='?'numericEquals':'numericNotEquals'):value===''?(match[2]==='='?'empty':'notEmpty'):(match[2]==='='?'equals':'notEquals');
+        const operator=({'>':'greater','<':'less','>=':'greaterOrEqual','<=':'lessOrEqual'})[match[2]] || (match[5]!==undefined?(match[2]==='='?'numericEquals':'numericNotEquals'):(match[2]==='='?'equalsExactly':'notEqualsExactly'));
         return {field,operator,value};
       }
-      const field=sourceField(text); return field?{field,operator:'exists',value:''}:null;
+      const field=sourceField(text); return field?{field,operator:text.startsWith('$')?'booleanTrue':'exists',value:''}:{expression:text};
     }
     function editableSourceCondition(node) {
       if (!['if','when'].includes(node.localName)) return null;
@@ -371,16 +389,17 @@
           if (node.localName === 'call-template' && ['head','header','letterHeader','lastFooter','footer','letterFooter','generalStyle','bodyStyleCss'].includes(node.getAttribute('name'))) return [];
           return [preserve(node)];
         }
-        if (!allowedTags.has(node.localName)) return [preserve(node)];
-        if (Array.from(node.children).some(child => child.namespaceURI === xslNamespace && child.localName === 'attribute') || Array.from(node.attributes).some(attribute => /[{}]/.test(attribute.value))) return [preserve(node)];
-        const probe = document.createElement(node.localName);
+        const tag = ({b:'strong',i:'em',font:'span',center:'div'})[node.localName] || node.localName;
+        if (!allowedTags.has(tag)) return [preserve(node)];
+        if (node.localName === 'a' && (Array.from(node.children).some(child => child.namespaceURI === xslNamespace && child.localName === 'attribute') || Array.from(node.attributes).some(attribute => /[{}]/.test(attribute.value)))) return [preserve(node)];
+        const probe = document.createElement(tag);
         probe.setAttribute('style', node.getAttribute('style') || '');
-        const style = sanitizeTextStyle({textAlign: probe.style.textAlign, color: probe.style.color, backgroundColor: probe.style.backgroundColor, fontSize: probe.style.fontSize,
-          border: node.getAttribute('border') === '0' || probe.style.borderStyle === 'none' ? 'none' : probe.style.border || inheritedBorder, padding: probe.style.padding || inheritedPadding}, node.localName);
+        const style = sanitizeTextStyle({textAlign: probe.style.textAlign || (node.localName==='center'?'center':''), color: probe.style.color || node.getAttribute('color'), backgroundColor: probe.style.backgroundColor, fontSize: probe.style.fontSize || (node.localName==='font'?fontSizes[node.getAttribute('size')] : ''),
+          border: node.getAttribute('border') === '0' || probe.style.borderStyle === 'none' ? 'none' : probe.style.border || inheritedBorder, padding: probe.style.padding || inheritedPadding}, tag);
         const key = 'source-' + sourceFragments.size;
         const original = {kind:'element',markup:new XMLSerializer().serializeToString(node),opening:new XMLSerializer().serializeToString(node.cloneNode(false)).replace(/\s*\/>$/, '>'),style,tag:node.localName};
         sourceFragments.set(key, original);
-        const imported = {tag: node.localName, originalElement:key, ...(node.localName === 'table' && (style.border === 'none' || Array.from(node.getElementsByTagNameNS(xslNamespace, '*')).some(child=>['if','choose','for-each'].includes(child.localName))) ? {layout:true} : {}), ...(node.localName === 'a' ? {href: safeLink(node.getAttribute('href'))} : {}), style, children: convert(node, style.border || inheritedBorder, node.hasAttribute('cellpadding') ? node.getAttribute('cellpadding') + 'px' : inheritedPadding)};
+        const imported = {tag, originalElement:key, ...(node.localName === 'table' && (style.border === 'none' || Array.from(node.getElementsByTagNameNS(xslNamespace, '*')).some(child=>['if','choose','for-each'].includes(child.localName))) ? {layout:true} : {}), ...(node.localName === 'a' ? {href: safeLink(node.getAttribute('href'))} : {}), style, children: convert(node, style.border || inheritedBorder, node.hasAttribute('cellpadding') ? node.getAttribute('cellpadding') + 'px' : inheritedPadding)};
         original.signature = sourceSignature(imported);
         return [imported];
       });
@@ -392,7 +411,7 @@
     if (!templateFile || !sampleFile) throw new Error('An email letter needs its own default XSL and sample XML.');
     [sourceTemplate, sampleXml] = await Promise.all([loadText(templateFile), loadText(sampleFile)]);
     const available = options.requireUploadedSources ? {} : discoverFields(sampleXml);
-    Object.assign(metadataTokens, available);
+    Object.assign(metadataTokens, options.requireUploadedSources ? {} : discoverFields(sampleXml,true));
     availableMetadataKeys = Object.keys(available);
     for (const [key, field] of Object.entries(metadataTokens)) tokenLabels[key] = field.label;
     if (!Object.hasOwn(options, 'defaultEmailBody')) defaultEmailBody = importDefaultBody(sourceTemplate);
@@ -409,7 +428,7 @@
 
   }
 
-  function applySessionSources(xsl, xml, {restoreDefaults = false} = {}) {
+  function applySessionSources(xsl, xml, {restoreDefaults = false, preserveBody = false} = {}) {
     if (options.requireUploadedSources && !restoreDefaults && (!String(xsl || '').trim() || !String(xml || '').trim())) throw new Error('Upload or paste both XSL and XML before opening the editor.');
     if (!originalAssets) throw new Error('The letter defaults are not ready yet.');
     const nextXsl = String(xsl || '').trim();
@@ -423,11 +442,12 @@
     if (!fields || !Object.keys(fields).length) throw new Error('Enter valid sample XML. Your current sources have not changed.');
     const previousFragments = new Map(sourceFragments);
     let body;
-    try { body = nextXsl ? importDefaultBody(resolvedXsl) : originalAssets.body; }
+    preserveBody = preserveBody && !xslChanged;
+    try { body = preserveBody ? defaultEmailBody : nextXsl ? importDefaultBody(resolvedXsl) : originalAssets.body; }
     catch (error) { sourceFragments.clear(); previousFragments.forEach((value,key) => sourceFragments.set(key,value)); throw error; }
-    if (!nextXsl) { sourceFragments.clear(); originalAssets.fragments.forEach((value,key) => sourceFragments.set(key,value)); }
+    if (!nextXsl && !preserveBody) { sourceFragments.clear(); originalAssets.fragments.forEach((value,key) => sourceFragments.set(key,value)); }
     const ruleFields={};
-    function retainRuleFields(tree) {if(!tree)return;if(tree.field && metadataTokens[tree.field])ruleFields[tree.field]=metadataTokens[tree.field];for(const child of tree.children||[])retainRuleFields(child);}
+    function retainRuleFields(tree) {if(!tree)return;if(tree.field && metadataTokens[tree.field])ruleFields[tree.field]=metadataTokens[tree.field];if(tree.not)retainRuleFields(tree.not);for(const child of tree.children||[])retainRuleFields(child);}
     for(const fragment of sourceFragments.values()){retainRuleFields(fragment.editableCondition);if(fragment.repeatField)ruleFields[fragment.repeatField]=metadataTokens[fragment.repeatField];}
     // Commit both documents together only after both have been validated.
     sessionXsl = nextXsl;
@@ -438,14 +458,15 @@
     defaultEmailBody = body;
     if (!unchangedBodies.has(sourceTemplate)) unchangedBodies.set(sourceTemplate, new Set([body]));
     if (!nextXml || options.requireUploadedSources) Object.keys(metadataTokens).forEach(key => { delete metadataTokens[key]; });
-    Object.assign(metadataTokens, originalAssets.metadata, nextXml ? fields : {}, ruleFields);
+    Object.assign(metadataTokens, originalAssets.metadata, nextXml ? discoverFields(resolvedXml,true) : {}, ruleFields);
     availableMetadataKeys = nextXml ? Object.keys(fields) : originalAssets.xmlKeys;
     for (const [key, field] of Object.entries(metadataTokens)) tokenLabels[key] = field.label;
     if (options.requireUploadedSources) almaDefaultAssets = restoreDefaults ? null : {xsl:sourceTemplate, body:defaultEmailBody, metadata:{...metadataTokens}, fragments:new Map(sourceFragments)};
-    refreshSourceUi?.({replaceBody: Boolean(nextXsl) || !nextXml || xslChanged});
+    refreshSourceUi?.({replaceBody: !preserveBody && (Boolean(nextXsl) || !nextXml || xslChanged)});
   }
 
   function sourceQuestions() {
+    if (options.toolbarSourceUploads) return '';
     if (options.requireUploadedSources) return `<div class="field field-wide email-source-question" data-letter-question="${options.letterId}" data-email-source-question>
       <h3>Upload XSL and XML</h3>
       <p>Choose both files or paste their contents below, then click Submit to open the editor. The XSL supplies the message and the XML supplies the variables and preview data. Files are read locally in your browser.</p>
@@ -486,10 +507,27 @@
     });
   }
 
-  function metadataOptions(query = '', keys = availableMetadataKeys || Object.keys(metadataTokens)) {
+  function matchingMetadata(query = '', keys = availableMetadataKeys || Object.keys(metadataTokens)) {
     const matches = keys.filter(key => (metadataTokens[key].label + ' ' + metadataTokens[key].paths.join(' ')).toLowerCase().includes(query.toLowerCase()));
     matches.sort((left,right) => (metadataTokens[left].label + metadataTokens[left].paths[0]).localeCompare(metadataTokens[right].label + metadataTokens[right].paths[0]));
+    return matches;
+  }
+
+  function metadataOptions(query = '', keys = availableMetadataKeys || Object.keys(metadataTokens)) {
+    const matches = matchingMetadata(query, keys);
     return '<option value="">' + (matches.length ? 'Select a variable' : 'No matching variables') + '</option>' + matches.map(key => '<option value="' + key + '" title="' + escapeXml(metadataTokens[key].paths.join(' or ')) + '">' + escapeXml(metadataTokens[key].label + ' - ' + metadataTokens[key].paths.join(' or ')) + '</option>').join('');
+  }
+
+  function metadataResults(query = '') {
+    const matches = matchingMetadata(query);
+    if (!matches.length) return '<p class="email-variable-empty" role="status">No matching variables</p>';
+    return matches.map(key => {
+      const field = metadataTokens[key];
+      return '<div class="email-variable-result" role="option" aria-selected="false" id="' + escapeAttribute(options.letterId + '--variable-' + key) + '" data-email-variable-option="' + escapeAttribute(key) + '">'
+        + '<span class="email-variable-name">' + escapeText(field.label) + '</span><span aria-hidden="true"> - </span>'
+        + '<span class="email-variable-example">Example: ' + escapeText(sampleValue(field.paths) || '(empty)') + '</span><span aria-hidden="true"> - </span>'
+        + '<span class="email-variable-path">' + escapeText(fieldPath(field)) + '</span></div>';
+    }).join('');
   }
 
   function conditionVariableOptions() {
@@ -501,42 +539,74 @@
       + (all.length ? '<optgroup label="All Variables">' + all.map(option).join('') + '</optgroup>' : '');
   }
 
-  const conditionOperators = {notEmpty:'is not empty', empty:'is empty', equals:'equals', notEquals:'does not equal', contains:'contains', greater:'is greater than', less:'is less than', numericEquals:'is numerically equal to', numericNotEquals:'is numerically not equal to', exists:'exists', missing:'does not exist'};
-  const conditionBubbleRules = {notEmpty:'not empty', empty:'empty', equals:'equal to', notEquals:'not equal to', contains:'text containing', greater:'greater than', less:'less than', numericEquals:'numerically equal to', numericNotEquals:'numerically not equal to', exists:'present', missing:'missing'};
+  const conditionOperators = {notEmpty:'is not empty', empty:'is empty', equals:'equals', notEquals:'does not equal', equalsExactly:'equals exactly', notEqualsExactly:'does not equal exactly', contains:'contains', notContains:'does not contain', startsWith:'starts with', notStartsWith:'does not start with', endsWith:'ends with', notEndsWith:'does not end with', oneOf:'is one of', notOneOf:'is not one of', greater:'is greater than', less:'is less than', greaterOrEqual:'is greater than or equal to', lessOrEqual:'is less than or equal to', numericEquals:'is numerically equal to', numericNotEquals:'is numerically not equal to', exists:'exists', missing:'does not exist', booleanTrue:'evaluates to true', booleanFalse:'evaluates to false'};
+  const conditionBubbleRules = {...conditionOperators,notEmpty:'not empty', empty:'empty', equals:'equal to', notEquals:'not equal to', exists:'present', missing:'missing'};
+  const unaryConditionRules = ['empty','notEmpty','exists','missing','booleanTrue','booleanFalse'];
+  const numericConditionRules = ['greater','less','greaterOrEqual','lessOrEqual','numericEquals','numericNotEquals'];
   function conditionIssue(condition) {
     if (!Object.hasOwn(metadataTokens,condition.field)) return 'Choose a variable for this condition.';
     if (!Object.hasOwn(conditionOperators,condition.operator)) return 'Choose a rule for this condition.';
-    if (!['empty','notEmpty','exists','missing'].includes(condition.operator) && !String(condition.value || '').trim()) return 'Enter a comparison value for this condition.';
-    if (['greater','less','numericEquals','numericNotEquals'].includes(condition.operator) && !Number.isFinite(Number(condition.value))) return 'Enter a number for this condition.';
+    if (!unaryConditionRules.includes(condition.operator) && !['equalsExactly','notEqualsExactly'].includes(condition.operator) && !String(condition.value || '').trim()) return 'Enter a comparison value for this condition.';
+    if (numericConditionRules.includes(condition.operator) && !Number.isFinite(Number(condition.value))) return 'Enter a number for this condition.';
+    if (['oneOf','notOneOf'].includes(condition.operator) && !String(condition.value || '').split('|').some(value=>value.trim())) return 'Enter values separated with |.';
     return '';
   }
   function conditionSource(condition) {
+    if (condition && (condition.join || condition.not || Object.hasOwn(condition,'expression'))) {
+      let rule='true()';try {rule=compileConditionTree(condition);}catch(_) { /* Draft conditions remain editable. */ }
+      return {kind:'section',sectionTag:'if',label:'Condition: '+(condition.join?'Combined rules':condition.not?'NOT rule':'XPath rule'),summary:'Edit this condition and the message below.',rule,markup:'',opening:'<xsl:if test="'+escapeAttribute(rule)+'">',closing:'</xsl:if>'};
+    }
     if (!condition || (condition.field !== '' && !Object.hasOwn(metadataTokens,condition.field)) || (condition.operator !== '' && !Object.hasOwn(conditionOperators,condition.operator))) return null;
     if (!condition.field || !condition.operator) return {kind:'section',sectionTag:'if',label:'Condition: Blank condition',summary:'Choose a variable and rule in the bubbles.',rule:'false()',markup:'',opening:'<xsl:if test="false()">',closing:'</xsl:if>'};
     const field = metadataTokens[condition.field];
     const value = String(condition.value || '');
     const literal = value.includes("'") ? 'concat(' + value.split("'").map(part=>"'" + part + "'").join(',"\'",') + ')' : "'" + value + "'";
-    const selected = 'normalize-space(' + fieldPath(field) + ')';
+    const selected = condition.raw ? fieldPath(field) : 'normalize-space(' + fieldPath(field) + ')';
+    const exact = fieldPath(field);
+    const xpathLiteral = item => item.includes("'") ? 'concat(' + item.split("'").map(part=>"'" + part + "'").join(',"\'",') + ')' : "'" + item + "'";
+    const membership = String(condition.value || '').split('|').map(item=>item.trim()).filter(Boolean).map(item=>selected+' = '+xpathLiteral(item)).join(' or ');
+    const suffix = 'substring(' + selected + ', string-length(' + selected + ') - string-length(' + literal + ') + 1) = ' + literal;
     const tests = {
       notEmpty:selected + " != ''", empty:selected + " = ''",
       equals:selected + ' = ' + literal, notEquals:selected + ' != ' + literal,
+      equalsExactly:exact + ' = ' + literal, notEqualsExactly:exact + ' != ' + literal,
       contains:'contains(' + selected + ', ' + literal + ')',
+      notContains:'not(contains(' + selected + ', ' + literal + '))',
+      startsWith:'starts-with(' + selected + ', ' + literal + ')', notStartsWith:'not(starts-with(' + selected + ', ' + literal + '))',
+      endsWith:suffix, notEndsWith:'not(' + suffix + ')',
+      oneOf:'(' + membership + ')', notOneOf:'not(' + membership + ')',
       greater:'number(' + selected + ') > number(' + literal + ')', less:'number(' + selected + ') < number(' + literal + ')',
+      greaterOrEqual:'number(' + selected + ') >= number(' + literal + ')', lessOrEqual:'number(' + selected + ') <= number(' + literal + ')',
       numericEquals:'number(' + selected + ') = number(' + literal + ')', numericNotEquals:'number(' + selected + ') != number(' + literal + ')',
-      exists:'boolean(' + fieldPath(field) + ')', missing:'not(' + fieldPath(field) + ')'
+      exists:'boolean(' + fieldPath(field) + ')', missing:'not(' + fieldPath(field) + ')',
+      booleanTrue:'boolean(' + exact + ')', booleanFalse:'not(boolean(' + exact + '))'
     };
     const rule = tests[condition.operator];
-    const description = field.label + ' ' + conditionOperators[condition.operator] + (['empty','notEmpty','exists','missing'].includes(condition.operator) ? '' : ' “' + value + '”');
+    const description = field.label + ' ' + conditionOperators[condition.operator] + (unaryConditionRules.includes(condition.operator) ? '' : ' “' + value + '”');
     return {kind:'section',sectionTag:'if',label:'Condition: ' + description,summary:'Appears only when ' + description + '.',rule,markup:'',opening:'<xsl:if test="' + escapeAttribute(rule) + '">',closing:'</xsl:if>'};
   }
   function compileConditionTree(tree,depth=0) {
     if (!tree || depth>30) throw new Error('This condition is too deeply nested.');
+    if (Object.hasOwn(tree,'expression')) {
+      const expression=String(tree.expression).trim();if(!expression)throw new Error('Enter an XPath condition.');
+      if(typeof DOMParser!=='undefined') {
+        const syntax=expression.replace(/('[^']*'|"[^"]*")|\$[\w.-]+/g,(match,quoted)=>quoted?match:'_xsl_variable');
+        try {new DOMParser().parseFromString('<root/>','application/xml').createExpression(syntax,prefix=>'urn:editor:'+prefix);}
+        catch (_) {throw new Error('Enter a valid XPath 1.0 condition.');}
+      }
+      return expression;
+    }
+    if (tree.not) return 'not(' + compileConditionTree(tree.not,depth+1) + ')';
     if (['and','or'].includes(tree.join) && Array.isArray(tree.children) && tree.children.length) return tree.children.map(child=>'(' + compileConditionTree(child,depth+1) + ')').join(' ' + tree.join + ' ');
     const source=conditionSource(tree); if(!source) throw new Error('Choose an available condition variable and rule.');
     const issue=conditionIssue(tree); if(issue)throw new Error(issue);
     return source.rule;
   }
   function sectionSource(node) {
+    if (node.repeat !== undefined) {
+      const path=metadataTokens[node.repeat]?.paths[0] || '';
+      return {kind:'section',sectionTag:'for-each',repeatField:node.repeat,label:'Repeat: '+(metadataTokens[node.repeat]?.label || 'Variable'),summary:'Repeat the content for each selected XML item.',markup:'',rule:path,opening:'<xsl:for-each select="'+escapeAttribute(path)+'">',closing:'</xsl:for-each>'};
+    }
     if (['choose','when','otherwise'].includes(node.branch)) {
       const sectionTag=node.branch;
       return {kind:'section',sectionTag,label:sectionTag==='choose'?'Condition: Choose / Otherwise':sectionTag==='when'?'Condition: IF branch':'Condition: Otherwise',summary:sectionTag==='choose'?'Uses the first matching IF; otherwise uses the fallback message.':sectionTag==='when'?'Appears when this rule is the first match.':'Appears when no IF branch matches.',markup:'',rule:sectionTag==='when'?'true()':'',opening:sectionTag==='when'?'<xsl:when test="true()">':'<xsl:'+sectionTag+'>',closing:'</xsl:'+sectionTag+'>'};
@@ -545,13 +615,14 @@
   }
   function conditionTools() {
     return '<h3 class="email-tools-heading">Insert condition</h3><p>Insert a blank section, then fill in its bubbles in the document.</p>'
-      + '<div class="email-condition-controls"><button type="button" data-email-add-condition="if">Insert IF condition</button><button type="button" data-email-add-condition="choose">Insert Choose / Otherwise</button></div>';
+      + '<div class="email-condition-controls"><button type="button" data-email-add-condition="if">Insert IF condition</button><button type="button" data-email-add-condition="choose">Insert Choose / Otherwise</button><button type="button" data-email-add-condition="repeat">Insert Repeat / For Each</button><button type="button" data-email-add-condition="xpath">Insert XPath condition</button></div>';
   }
 
   function metadataTools() {
     return '<h3 class="email-tools-heading">Insert Variables</h3>'
       + '<div class="email-all-metadata"><label>Search variables<input type="search" data-email-field-search aria-label="Search variables" placeholder="Search name or XML path"></label>'
-      + '<label>Matching variables<select size="8" data-email-metadata-field aria-label="Matching variables">' + metadataOptions() + '</select></label>'
+      + '<select size="8" hidden tabindex="-1" aria-hidden="true" data-email-metadata-field>' + metadataOptions() + '</select>'
+      + '<div class="email-variable-results" data-email-variable-results role="listbox" tabindex="0" aria-label="Matching variables">' + metadataResults() + '</div>'
       + '<button type="button" data-email-insert-selected disabled>Insert selected variable</button></div>';
   }
 
@@ -578,11 +649,25 @@
   function applyEmailBodyToTemplate(templateText, state) {
     if (templateText === getUnchangedTemplate(state)) return templateText;
     const xml = new DOMParser().parseFromString(templateText, 'application/xml');
-    const body = xml.querySelector('.messageBody') || xml.querySelector('.messageArea') || xml.querySelector('body');
+    const body = editableRoot(xml);
     if (xml.querySelector('parsererror') || !body) throw new Error('No editable message area was found in this letter XSL.');
     const content = new DOMParser().parseFromString('<content xmlns:xsl="' + xslNamespace + '">' + renderEmailBody(state.emailBody, state) + '</content>', 'application/xml');
     if (content.querySelector('parsererror')) throw new Error('The edited message could not be compiled.');
-    if (body.localName === 'body') {
+    if (body.localName === 'template' && !content.getElementsByTagName('html').length) {
+      // Clearing a multi-mode letter starts one new message while retaining
+      // its shared header/footer and the named templates outside this root.
+      const originalHtml=body.querySelector('html'), originalBody=originalHtml?.querySelector('body');
+      const html=originalHtml?originalHtml.cloneNode(false):xml.createElement('html');
+      const head=originalHtml?.querySelector('head');if(head)html.append(head.cloneNode(true));
+      const message=originalBody?originalBody.cloneNode(false):xml.createElement('body');
+      const calls=Array.from((originalBody||body).getElementsByTagNameNS(xslNamespace,'call-template'));
+      const header=calls.find(node=>/^(head|header|letterHeader)$/.test(node.getAttribute('name')));
+      const footer=calls.find(node=>/^(lastFooter|footer|letterFooter)$/.test(node.getAttribute('name')));
+      for(const attribute of Array.from(originalBody?.children||[]).filter(node=>node.namespaceURI===xslNamespace && node.localName==='attribute'))message.append(attribute.cloneNode(true));
+      if(header)message.append(header.cloneNode(true));
+      message.append(...Array.from(content.documentElement.childNodes).map(node=>xml.importNode(node,true)));
+      if(footer)message.append(footer.cloneNode(true));html.append(message);body.replaceChildren(html);
+    } else if (body.localName === 'body') {
       const regions = Array.from(body.children).filter(node => node.namespaceURI === xslNamespace && node.localName === 'call-template' && /^(head|header|letterHeader|lastFooter|footer|letterFooter)$/.test(node.getAttribute('name')));
       const header = regions.filter(node => /^(head|header|letterHeader)$/.test(node.getAttribute('name')));
       const footer = regions.filter(node => !header.includes(node));
@@ -732,6 +817,7 @@
     function renderNode(node, depth) {
       if (!node || typeof node !== 'object') return '';
       if (node.condition) compileConditionTree(node.condition);
+      if (node.repeat !== undefined && !Object.hasOwn(metadataTokens,node.repeat)) throw new Error('Choose a variable to repeat.');
       const children = Array.isArray(node.children) ? node.children : [];
       const source = sectionSource(node);
       if (source?.kind === 'section') {
@@ -847,36 +933,70 @@
       panel.hidden = !panel.hidden;
       button.setAttribute('aria-expanded', String(!panel.hidden));
     });
+    function syncVariableSelection(scroll = false) {
+      const select = group.querySelector('[data-email-metadata-field]');
+      const list = group.querySelector('[data-email-variable-results]');
+      let selected = null;
+      for (const row of list.querySelectorAll('[data-email-variable-option]')) {
+        const active = row.dataset.emailVariableOption === select.value;
+        row.setAttribute('aria-selected', String(active));
+        row.classList.toggle('is-selected', active);
+        if (active) selected = row;
+      }
+      if (selected) { list.setAttribute('aria-activedescendant',selected.id); if (scroll) selected.scrollIntoView({block:'nearest'}); }
+      else list.removeAttribute('aria-activedescendant');
+      group.querySelector('[data-email-insert-selected]').disabled = !select.value;
+    }
     function filterVariables(query) {
       const select = group.querySelector('[data-email-metadata-field]');
       const previous = select.value;
       select.innerHTML = metadataOptions(query.trim());
+      group.querySelector('[data-email-variable-results]').innerHTML = metadataResults(query.trim());
       if (Array.from(select.options).some(option => option.value === previous)) select.value = previous;
-      group.querySelector('[data-email-insert-selected]').disabled = !select.value;
+      syncVariableSelection();
       return select;
     }
+    group.addEventListener('click', event => {
+      const row = event.target.closest('[data-email-variable-option]');
+      if (!row || !group.contains(row)) return;
+      group.querySelector('[data-email-metadata-field]').value = row.dataset.emailVariableOption;
+      syncVariableSelection();
+      group.querySelector('[data-email-variable-results]').focus();
+    });
     group.addEventListener('input', event => {
       if (event.target.matches('[data-email-field-search]')) filterVariables(event.target.value);
     });
     group.addEventListener('keydown', event => {
-      if (event.key !== 'Enter' || event.isComposing) return;
+      if (event.isComposing) return;
+      if (event.target.matches('[data-email-variable-results]') && ['ArrowDown','ArrowUp','Home','End'].includes(event.key)) {
+        event.preventDefault();event.stopPropagation();
+        const select = group.querySelector('[data-email-metadata-field]');
+        const keys = Array.from(select.options).map(option => option.value).filter(Boolean);
+        let index = keys.indexOf(select.value);
+        if (event.key === 'Home') index = 0;
+        else if (event.key === 'End') index = keys.length - 1;
+        else if (event.key === 'ArrowDown') index = Math.min(keys.length - 1,index + 1);
+        else index = index < 0 ? keys.length - 1 : Math.max(0,index - 1);
+        select.value = keys[index] || '';syncVariableSelection(true);return;
+      }
+      if (event.key !== 'Enter') return;
       if (event.target.matches('[data-email-field-search]')) {
         event.preventDefault();
         event.stopPropagation();
         const select = filterVariables(event.target.value);
         if (!select.value && select.options.length > 1) select.selectedIndex = 1;
-        group.querySelector('[data-email-insert-selected]').disabled = !select.value;
-        select.focus();
-      } else if (event.target.matches('[data-email-metadata-field]')) {
+        syncVariableSelection(true);
+        group.querySelector('[data-email-variable-results]').focus();
+      } else if (event.target.matches('[data-email-metadata-field], [data-email-variable-results]')) {
         event.preventDefault();
         event.stopPropagation();
-        if (event.target.value) group.querySelector('[data-email-insert-selected]').click();
+        if (group.querySelector('[data-email-metadata-field]').value) group.querySelector('[data-email-insert-selected]').click();
       }
     });
     group.addEventListener('change', event => {
-      if (event.target.matches('[data-email-metadata-field]')) group.querySelector('[data-email-insert-selected]').disabled = !event.target.value;
+      if (event.target.matches('[data-email-metadata-field]')) syncVariableSelection();
     });
-    group.addEventListener('mousedown', event => { if (event.target.closest('[data-email-insert], [data-email-insert-selected]')) event.preventDefault(); });
+    group.addEventListener('mousedown', event => { if (event.target.closest('[data-email-insert], [data-email-insert-selected], [data-email-variable-option]')) event.preventDefault(); });
     let savedRange = null;
     let history = [];
     let historyIndex = -1;
@@ -1116,6 +1236,7 @@
       if (node.branch) section.dataset.emailBranch=node.branch;
       if (node.ruleCondition) section.dataset.emailRuleCondition = JSON.stringify(node.ruleCondition);
       if (node.repeatField) section.dataset.emailRepeatField = node.repeatField;
+      if (node.repeat !== undefined) section.dataset.emailRepeat = node.repeat;
       if (node.condition) section.dataset.emailCondition = JSON.stringify(node.condition);
       else if (node.section) section.dataset.emailSection = node.section;
       section.contentEditable = 'false';
@@ -1145,8 +1266,9 @@
         body.setAttribute('aria-label','Message content: ' + source.label.replace(/^Condition: /,''));
       }
       body.append(makeNodes(node.children || [], layoutMode));
-      const editableTree = node.ruleCondition || source.editableCondition;
-      const initialCondition = node.condition || (source.sectionTag === 'if' && !node.ruleCondition && !editableTree?.join ? editableTree : null);
+      const editableTree = node.condition || node.ruleCondition || source.editableCondition;
+      const candidate = node.condition || (source.sectionTag === 'if' && !node.ruleCondition ? editableTree : null);
+      const initialCondition = candidate && !candidate.join && !candidate.not && !Object.hasOwn(candidate,'expression') ? candidate : null;
       if (initialCondition) {
         heading.classList.add('email-condition-heading-editable');
         const sentence = document.createElement('div'); sentence.className = 'email-condition-sentence';
@@ -1174,10 +1296,13 @@
         const error = document.createElement('span'); error.className = 'email-condition-edit-error'; error.setAttribute('role','alert');
         heading.append(error);
         function refreshCondition(save) {
-          const condition = {field:variable.value,operator:operator.value,value:comparison.value};
+          const condition = {...initialCondition,field:variable.value,operator:operator.value,value:comparison.value};
+          if (condition.operator !== initialCondition.operator) delete condition.raw;
           const current = conditionSource(condition);
-          comparison.hidden = !condition.operator || ['empty','notEmpty','exists','missing'].includes(condition.operator);
-          comparison.inputMode = ['greater','less','numericEquals','numericNotEquals'].includes(condition.operator) ? 'decimal' : 'text';
+          comparison.hidden = !condition.operator || unaryConditionRules.includes(condition.operator);
+          comparison.inputMode = numericConditionRules.includes(condition.operator) ? 'decimal' : 'text';
+          comparison.placeholder = ['oneOf','notOneOf'].includes(condition.operator) ? 'Value 1 | Value 2' : 'Value';
+          comparison.title = ['oneOf','notOneOf'].includes(condition.operator) ? 'Separate list values with |' : 'Comparison value';
           const issue = conditionIssue(condition);
           error.textContent = issue; error.hidden = !issue || !save;
           comparison.setAttribute('aria-invalid',String(Boolean(issue)));
@@ -1209,35 +1334,68 @@
         const lead=document.createElement('strong');lead.textContent='IF';expression.append(lead);
         const error=document.createElement('span');error.className='email-condition-edit-error';error.setAttribute('role','alert');error.hidden=true;heading.append(error);
         function updateTree() {
-          section.dataset.emailRuleCondition=JSON.stringify(tree);
+          section.dataset[node.condition?'emailCondition':'emailRuleCondition']=JSON.stringify(tree);
           try {const test=compileConditionTree(tree);rule.querySelector('code').textContent=test;error.hidden=true;} catch(issue){error.textContent=issue.message;error.hidden=false;}
           sync();
         }
-        function treeControls(item,depth=0) {
+        function rebuildTree() {
+          section.dataset[node.condition?'emailCondition':'emailRuleCondition']=JSON.stringify(tree);
+          const saved=readNodes({childNodes:[section]})[0];
+          const replacement=makeSection(saved,layoutMode);section.replaceWith(replacement);sync();
+        }
+        function replaceRule(item,next) {
+          const copy=JSON.parse(JSON.stringify(next));
+          Object.keys(item).forEach(key=>delete item[key]);Object.assign(item,copy);rebuildTree();
+        }
+        function ruleActions(item,remove) {
+          const controls=document.createElement('span');controls.className='email-condition-inline-actions';
+          for (const operation of ['and','or','not']) {
+            const button=document.createElement('button');button.type='button';button.textContent=operation.toUpperCase();button.dataset.emailRuleOp=operation;button.title='Group this rule with '+operation.toUpperCase();
+            button.addEventListener('click',()=>{const previous=JSON.parse(JSON.stringify(item));replaceRule(item,operation==='not'?{not:previous}:{join:operation,children:[previous,{field:'',operator:'',value:''}]});});controls.append(button);
+          }
+          if(remove){const button=document.createElement('button');button.type='button';button.textContent='Remove rule';button.dataset.emailRemoveRule='';button.addEventListener('click',remove);controls.append(button);}
+          return controls;
+        }
+        function treeControls(item,depth=0,remove=null) {
+          if (item.not) {
+            const wrapper=document.createElement('div');wrapper.className='email-condition-logic-group';
+            const label=document.createElement('strong');label.textContent='NOT';
+            const unwrap=document.createElement('button');unwrap.type='button';unwrap.textContent='Remove NOT';unwrap.addEventListener('click',()=>replaceRule(item,item.not));
+            wrapper.append(label,unwrap,treeControls(item.not,depth+1));return wrapper;
+          }
+          if (Object.hasOwn(item,'expression')) {
+            const wrapper=document.createElement('label');wrapper.className='email-xpath-condition';wrapper.textContent='XPath condition';
+            const input=document.createElement('textarea');input.dataset.emailEditXpath='';input.setAttribute('aria-label','XPath condition');input.rows=3;input.value=item.expression;input.placeholder="contains(notification_data/partner_name, 'Library')";
+            const help=document.createElement('small');help.textContent='XPath 1.0. XSL variables must be defined in the surrounding template.';
+            input.addEventListener('input',event=>{event.stopPropagation();item.expression=input.value;updateTree();});wrapper.append(input,help,ruleActions(item,remove));return wrapper;
+          }
           if (item.join) {
             const group=document.createElement('div');group.className='email-condition-logic-group';
             const connectors=[];
             item.children.forEach((child,index)=>{
               if(index) {const join=document.createElement('select');join.className='email-condition-bubble email-condition-join';join.setAttribute('aria-label','Combine condition rules');join.innerHTML='<option value="and">AND</option><option value="or">OR</option>';join.value=item.join;connectors.push(join);join.addEventListener('change',event=>{event.stopPropagation();item.join=join.value;connectors.forEach(other=>other.value=item.join);updateTree();});group.append(join);}
-              group.append(treeControls(child,depth+1));
+              group.append(treeControls(child,depth+1,()=>{
+                item.children.splice(index,1);
+                if(item.children.length===1)replaceRule(item,item.children[0]);else rebuildTree();
+              }));
             });return group;
           }
           const leaf=makeSection({condition:item,children:[]},false,condition=>{Object.assign(item,condition);updateTree();});
           const sentence=leaf.querySelector('.email-condition-sentence');sentence.querySelector('strong').remove();sentence.lastChild.remove();
-          sentence.addEventListener('keydown',event=>{if(event.key==='Enter')body.focus();});return sentence;
+          sentence.append(ruleActions(item,remove));sentence.addEventListener('keydown',event=>{if(event.key==='Enter')body.focus();});return sentence;
         }
         expression.append(treeControls(tree));title.replaceWith(expression);
         summary.textContent='Edit the bubbles and AND/OR choices. Grouped rules stay together.';
         explanation.textContent=source.summary;
       }
-      if (source.sectionTag === 'for-each' && source.repeatField) {
+      if (source.sectionTag === 'for-each' && source.repeatField !== null && source.repeatField !== undefined) {
         heading.classList.add('email-condition-heading-editable');
         const sentence=document.createElement('div');sentence.className='email-condition-sentence';
         const lead=document.createElement('strong');lead.textContent='FOR EACH';
-        const field=document.createElement('select');field.className='email-condition-bubble email-repeat-field';field.setAttribute('aria-label','Repeated variable');field.innerHTML=metadataOptions('',Object.keys(metadataTokens));field.querySelector('option[value=""]').remove();field.value=node.repeatField||source.repeatField;
+        const field=document.createElement('select');field.className='email-condition-bubble email-repeat-field';field.setAttribute('aria-label','Repeated variable');field.innerHTML=metadataOptions('',Object.keys(metadataTokens));field.value=node.repeat ?? node.repeatField ?? source.repeatField;
         const bubble=document.createElement('span');bubble.className='email-condition-variable-bubble';const caption=document.createElement('span');caption.setAttribute('aria-hidden','true');bubble.append(caption,field);
-        const refresh=()=>{caption.textContent=metadataTokens[field.value].label+' ▾';field.title=metadataTokens[field.value].paths[0];};refresh();
-        field.addEventListener('change',event=>{event.stopPropagation();section.dataset.emailRepeatField=field.value;rule.querySelector('code').textContent=metadataTokens[field.value].paths[0];refresh();sync();});
+        const refresh=()=>{caption.textContent=(metadataTokens[field.value]?.label || 'Variable')+' ▾';field.title=metadataTokens[field.value]?.paths[0] || 'Choose XML items to repeat';};refresh();
+        field.addEventListener('change',event=>{event.stopPropagation();section.dataset[node.repeat!==undefined?'emailRepeat':'emailRepeatField']=field.value;let code=rule.querySelector('code');if(!code){code=document.createElement('code');rule.append(code);}code.textContent=metadataTokens[field.value]?.paths[0] || '';refresh();sync();});
         sentence.append(lead,bubble);title.replaceWith(sentence);summary.textContent='Repeats the message below for each matching item.';
       }
       if (['choose','otherwise'].includes(source.sectionTag)) {
@@ -1262,6 +1420,18 @@
         });heading.append(fallback);
       }
       const actions=document.createElement('div');actions.className='email-condition-actions';
+      if (['if','when'].includes(source.sectionTag)) {
+        for (const [action,label] of [['and','Add AND rule'],['or','Add OR rule'],['not','Toggle NOT']]) {
+          const button=document.createElement('button');button.type='button';button.textContent=label;button.dataset.emailAddRule=action;
+          button.addEventListener('click',()=>{
+            const saved=readNodes({childNodes:[section]})[0];
+            const current=saved.condition || saved.ruleCondition || source.editableCondition || {expression:source.rule || ''};
+            const next=action==='not' ? (current.not || {not:current}) : {join:action,children:[current,{field:'',operator:'',value:''}]};
+            if(saved.section || saved.branch)saved.ruleCondition=next;else saved.condition=next;
+            const replacement=makeSection(saved,layoutMode);section.replaceWith(replacement);sync();
+          });actions.append(button);
+        }
+      }
       const remove=document.createElement('button');remove.type='button';remove.className='email-remove-condition';remove.dataset.emailRemoveCondition='';
       remove.textContent=source.sectionTag==='choose'?'Remove choice':source.sectionTag==='when'?'Remove IF branch':source.sectionTag==='otherwise'?'Remove OTHERWISE':source.sectionTag==='for-each'?'Remove repeat':'Remove condition';
       remove.setAttribute('aria-label',remove.textContent);remove.title=remove.textContent+' and its message. Undo restores it.';
@@ -1315,7 +1485,7 @@
           chip.dataset.emailSource = node.source;
           chip.contentEditable = 'false';
           chip.tabIndex=0;
-          chip.hidden = !isSourceVisible(source.markup, editorContext);
+          chip.hidden = source.hidden || !isSourceVisible(source.markup, editorContext);
           chip.textContent = source.kind === 'link' ? 'Download link' : source.label;
           if (source.kind === 'metadata') chip.title = metadataHint([source.path]);
           if (source.kind === 'link') chip.title = metadataHint((source.details || []).filter(detail=>detail.path).map(detail=>detail.path));
@@ -1382,7 +1552,7 @@
         }
         if (!allowedTags.has(node.tag)) continue;
         const isLayout = node.tag === 'table' ? Boolean(node.layout) : layoutMode;
-        const projected = isLayout && ['table','thead','tbody','tfoot','tr','td','th'].includes(node.tag);
+        const projected = ['html','body'].includes(node.tag) || isLayout && ['table','thead','tbody','tfoot','tr','td','th'].includes(node.tag);
         const element = document.createElement(projected ? 'div' : node.tag);
         if (sourceFragments.get(node.originalElement)?.kind === 'element') element.dataset.emailOriginalElement = node.originalElement;
         if (projected) { element.dataset.emailLayoutTag = node.tag; element.className = 'email-layout-' + node.tag; }
@@ -1413,7 +1583,7 @@
         if (node.nodeType === 3) return splitAlmaLabels(node.nodeValue);
         if (node.nodeType !== 1) return [];
         if (node.dataset.emailLayoutParagraph && !node.style.cssText && node.parentElement?.querySelectorAll(':scope > p').length === 1) return readNodes(node, allowTokens);
-        if (['choose','when','otherwise'].includes(node.dataset.emailBranch) || node.hasAttribute('data-email-condition') || sourceFragments.get(node.dataset.emailSection)?.kind === 'section') {
+        if (['choose','when','otherwise'].includes(node.dataset.emailBranch) || node.hasAttribute('data-email-condition') || node.hasAttribute('data-email-repeat') || sourceFragments.get(node.dataset.emailSection)?.kind === 'section') {
           const body = Array.from(node.children).find(child=>child.hasAttribute('data-email-section-body'));
           let identity = node.dataset.emailBranch ? {branch:node.dataset.emailBranch} : {section:node.dataset.emailSection};
           if (node.hasAttribute('data-email-condition')) {
@@ -1422,6 +1592,7 @@
           }
           if (node.dataset.emailRuleCondition) {try {identity.ruleCondition=JSON.parse(node.dataset.emailRuleCondition);} catch (_) {return [];}}
           if (node.dataset.emailRepeatField) identity.repeatField=node.dataset.emailRepeatField;
+          if (node.hasAttribute('data-email-repeat')) identity={repeat:node.dataset.emailRepeat};
           return allowTokens ? [{...identity,children:body ? readNodes(body,allowTokens) : []}] : body ? readNodes(body,false) : [];
         }
         if (node.hasAttribute('data-email-condition-chrome')) return [];
@@ -1730,6 +1901,11 @@
     }));
     group.querySelector('[data-email-alma-default]').addEventListener('click',()=>{
       if(!almaDefaultAssets)return;
+      if (options.toolbarSourceUploads) {
+        toolbarUploadEpoch++;
+        group.querySelector('[data-email-toolbar-upload-status]').hidden = true;
+        group.querySelector('[data-email-toolbar-upload-error]').hidden = true;
+      }
       if(history[historyIndex])history[historyIndex].assets=captureAssets();
       sourceTemplate=almaDefaultAssets.xsl;sessionXsl=sourceTemplate===originalAssets.xsl?'':sourceTemplate;usingAlmaDefault=true;
       sourceFragments.clear();almaDefaultAssets.fragments.forEach((value,key)=>sourceFragments.set(key,value));
@@ -1792,7 +1968,8 @@
       if (!insertButton) return;
       const condition = {field:'',operator:'',value:''};
       const blank=()=>[{tag:'p',children:[{tag:'br'}]}];
-      const node=insertButton.dataset.emailAddCondition==='choose' ? {branch:'choose',children:[{branch:'when',ruleCondition:condition,children:blank()},{branch:'otherwise',children:blank()}]} : {condition,children:blank()};
+      const kind=insertButton.dataset.emailAddCondition;
+      const node=kind==='choose' ? {branch:'choose',children:[{branch:'when',ruleCondition:condition,children:blank()},{branch:'otherwise',children:blank()}]} : kind==='repeat' ? {repeat:'',children:blank()} : {condition:kind==='xpath'?{expression:''}:condition,children:blank()};
       const section = makeSection(node, false);
       focusSelection();
       const selection = window.getSelection();
@@ -1927,6 +2104,32 @@
         } catch (issue) { error.textContent = issue.message; error.hidden = false; }
       });
     }
+    if (options.toolbarSourceUploads) {
+      const status = group.querySelector('[data-email-toolbar-upload-status]');
+      const error = group.querySelector('[data-email-toolbar-upload-error]');
+      for (const kind of ['xsl','xml']) {
+        const picker = group.querySelector('[data-email-toolbar-file="' + kind + '"]');
+        group.querySelector('[data-email-toolbar-upload="' + kind + '"]').addEventListener('click', () => picker.click());
+        picker.addEventListener('change', async () => {
+          const file = picker.files?.[0];
+          if (!file) return;
+          const epoch = toolbarUploadEpoch;
+          toolbarUploadsPending++;
+          error.hidden = true;status.hidden = false;status.textContent = 'Loading ' + file.name + '…';
+          mount.dispatchEvent(new Event('letter-setup-changed',{bubbles:true}));
+          try {
+            const content = await file.text();
+            if (epoch !== toolbarUploadEpoch || picker.files?.[0] !== file) return;
+            if (!content.trim()) throw new Error('The selected file is empty. Your current sources have not changed.');
+            applySessionSources(kind === 'xsl' ? content : sessionXsl, kind === 'xml' ? content : sessionXml, {preserveBody:kind === 'xml'});
+            status.textContent = file.name + ' loaded.';
+            group.dispatchEvent(new Event('email-sources-applied',{bubbles:true}));
+          } catch (issue) {
+            if (epoch === toolbarUploadEpoch) {status.hidden = true;error.textContent = issue.message;error.hidden = false;}
+          } finally {toolbarUploadsPending--;picker.value = '';}
+        });
+      }
+    }
     // Keep dragged HTML outside the editor; paste uses the formatting allowlist.
     editor.addEventListener('drop', event => event.preventDefault());
     if (helpers.loadTemplateSource && defaultTemplateFile) {
@@ -1955,12 +2158,34 @@
     output.style.color = '#333333';
     let steps = 0;
     const literal = value => value.includes("'") ? 'concat(' + value.split("'").map(part => "'" + part + "'").join(',"\'",') + ')' : "'" + value + "'";
-    function evaluate(expression, context, scope, type = XPathResult.STRING_TYPE) {
-      const expanded = expression.replace(/\$([\w.-]+)/g, (_, name) => {
+    function nodePath(node) {
+      if (node.nodeType === 9) return '/';
+      if (node.nodeType === 2) {const attributes=Array.from(node.ownerElement.attributes).filter(item=>item.namespaceURI!=='http://www.w3.org/2000/xmlns/');return nodePath(node.ownerElement) + '/@*[' + (attributes.indexOf(node)+1) + ']';}
+      const parent=node.parentNode;
+      return (parent.nodeType===9?'':nodePath(parent)) + '/node()[' + (Array.from(parent.childNodes).indexOf(node)+1) + ']';
+    }
+    function scopeLiteral(value) {
+      if (typeof value === 'boolean') return value?'true()':'false()';
+      if (typeof value === 'number') return Number.isFinite(value)?String(value):"number('NaN')";
+      if (value?.nodes) return value.nodes.length ? '(' + value.nodes.map(nodePath).join(' | ') + ')' : '/node()[false()]';
+      return literal(String(value));
+    }
+    function expand(expression, scope) {
+      return expression.replace(/('[^']*'|"[^"]*")|\$([\w.-]+)/g, (match,quoted,name) => {
+        if (quoted) return match;
         if (!Object.hasOwn(scope, name)) throw new Error('Unresolved XSL variable: ' + name);
-        return literal(String(scope[name]));
+        return scopeLiteral(scope[name]);
       });
-      const result = xml.evaluate(expanded, context, null, type, null);
+    }
+    function captureValue(expression, context, scope) {
+      const result=xml.evaluate(expand(expression,scope),context,null,XPathResult.ANY_TYPE,null);
+      if (result.resultType===XPathResult.STRING_TYPE) return result.stringValue;
+      if (result.resultType===XPathResult.BOOLEAN_TYPE) return result.booleanValue;
+      if (result.resultType===XPathResult.NUMBER_TYPE) return result.numberValue;
+      const nodes=[];let node;while((node=result.iterateNext())){nodes.push(node);if(nodes.length>10000)throw new Error('Too many XML items in a preview variable.');}return {nodes};
+    }
+    function evaluate(expression, context, scope, type = XPathResult.STRING_TYPE) {
+      const result = xml.evaluate(expand(expression,scope), context, null, type, null);
       return type === XPathResult.BOOLEAN_TYPE ? result.booleanValue : type === XPathResult.ORDERED_NODE_SNAPSHOT_TYPE ? result : result.stringValue;
     }
     function appendChildren(parent, source, context = xml, inherited = {}, depth = 0) {
@@ -1984,7 +2209,7 @@
             for (let index = 0; index < matches.snapshotLength; index++) append(parent, node, matches.snapshotItem(index));
           } else if (name === 'variable' || name === 'param') {
             if (name === 'param' && Object.hasOwn(scope, node.getAttribute('name'))) continue;
-            if(node.hasAttribute('select'))scope[node.getAttribute('name')]=evaluate(node.getAttribute('select'),context,scope);
+            if(node.hasAttribute('select'))scope[node.getAttribute('name')]=captureValue(node.getAttribute('select'),context,scope);
             else {const value=document.createElement('span');append(value);scope[node.getAttribute('name')]=value.textContent;}
           } else if (name === 'attribute') {
             const value = document.createElement('span'); append(value);
@@ -1994,7 +2219,7 @@
             const template = templates.find(item => item.getAttribute('name') === templateName);
             if (template) {
               const args = {...scope};
-              for (const parameter of node.children) if (parameter.localName === 'with-param') args[parameter.getAttribute('name')] = parameter.hasAttribute('select') ? evaluate(parameter.getAttribute('select'), context, scope) : parameter.textContent;
+              for (const parameter of node.children) if (parameter.localName === 'with-param') args[parameter.getAttribute('name')] = parameter.hasAttribute('select') ? captureValue(parameter.getAttribute('select'), context, scope) : parameter.textContent;
               appendChildren(parent, template, context, args, depth + 1);
             } else if (/^(head|header|letterHeader|lastFooter|footer|letterFooter)$/.test(templateName)) {
               const header = /^(head|header|letterHeader)$/.test(templateName);
@@ -2026,7 +2251,7 @@
     }
     try {
       const scope = {};
-      for (const node of globals) scope[node.getAttribute('name')] = node.hasAttribute('select') ? evaluate(node.getAttribute('select'), xml, scope) : node.textContent;
+      for (const node of globals) scope[node.getAttribute('name')] = node.hasAttribute('select') ? captureValue(node.getAttribute('select'), xml, scope) : node.textContent;
       const root = templates.find(node => node.getAttribute('match') === '/') || blueprint.querySelector('content');
       if (!root) throw new Error('No root template was found.');
       appendChildren(output, root, xml, scope);
@@ -2043,6 +2268,12 @@
   function composeQuestions(markup, editorTemplate) {
     let html = editorTemplate.replace(/__LETTER_ID__/g, options.letterId);
     if (options.requireUploadedSources) html = html.replace('Replace With Alma Default XSL','Restore Uploaded XSL').replace('Replace the message with the original Alma default XSL. Undo restores your edits.','Restore the last successfully applied uploaded XSL. Undo restores your edits.');
+    if (options.toolbarSourceUploads) html = html.replace(/(<button\b[^>]*data-email-alma-default[^>]*>[\s\S]*?<\/button>)/, '$1'
+      + '<button type="button" class="email-toolbar-upload-button" data-email-toolbar-upload="xsl">Upload XSL</button>'
+      + '<input type="file" hidden data-email-toolbar-file="xsl" accept=".xsl,.xslt,.xml,.txt" aria-label="Upload XSL file">'
+      + '<button type="button" class="email-toolbar-upload-button" data-email-toolbar-upload="xml">Upload XML</button>'
+      + '<input type="file" hidden data-email-toolbar-file="xml" accept=".xml,.txt" aria-label="Upload XML file">'
+      + '<p data-email-toolbar-upload-status role="status" hidden></p><p data-email-toolbar-upload-error role="alert" hidden></p>');
     const tools = [
       ['email-metadata-tools', 'Insert metadata', Object.keys(metadataTokens)],
       ['email-misc-tools', 'Insert misc.', [...Object.keys(miscTokens), 'alma-logo', 'hosted-image', 'shipping-label', 'return-label']],
@@ -2082,6 +2313,7 @@
     setEditorContext,
     isSourceVisible,
     resetQuestions({restoreSources = false} = {}) {
+      toolbarUploadEpoch++;
       if (restoreSources && originalAssets) applySessionSources('', '', {restoreDefaults:true});
       if (emailEditor) {
         const field = emailEditor.closest('fieldset').querySelector('[name="emailBody"]');
@@ -2101,12 +2333,20 @@
         }
       }
       resetEditor?.();
+      if (emailEditor && options.toolbarSourceUploads) {
+        const group = emailEditor.closest('fieldset');
+        group.querySelectorAll('[data-email-toolbar-file]').forEach(input => {input.value='';});
+        group.querySelector('[data-email-toolbar-upload-status]').hidden = true;
+        group.querySelector('[data-email-toolbar-upload-error]').hidden = true;
+      }
       sourceChoiceSubmitted = false;
       if (sourceChoiceMount) {
         const question = sourceChoiceMount.querySelector(sourceQuestionSelector);
-        question.querySelector('[data-email-use-sources]').value = options.requireUploadedSources ? 'yes' : 'no';
-        question.querySelector('[data-email-use-sources]').setAttribute('aria-expanded', String(Boolean(options.requireUploadedSources)));
-        question.querySelector('[data-email-source-inputs]').hidden = !options.requireUploadedSources;
+        if (question) {
+          question.querySelector('[data-email-use-sources]').value = options.requireUploadedSources ? 'yes' : 'no';
+          question.querySelector('[data-email-use-sources]').setAttribute('aria-expanded', String(Boolean(options.requireUploadedSources)));
+          question.querySelector('[data-email-source-inputs]').hidden = !options.requireUploadedSources;
+        }
         syncSourceStep(selectedSourceLetter());
       }
     },

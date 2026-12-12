@@ -48,6 +48,7 @@
 
   const editor = window.EmailEditor.create({
     letterId: 'document-delivery-notification-letter', metadataTokens, miscTokens,
+    toolbarSourceUploads:true,
     defaultTemplateFile, previewIncludeTemplates,
     almaDefaultTemplateFile:'./letters/document-delivery-notification-letter/alma-default.xsl',
     linkTokens: {

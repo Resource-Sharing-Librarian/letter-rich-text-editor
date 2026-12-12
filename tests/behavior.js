@@ -339,9 +339,10 @@ async function validateEmailBodyEditor(generator) {
   const letterType = 'document-delivery-notification-letter';
   const module = generator.window.letterModules[letterType];
   assert(!/name="(?:loginMethod|downloadLinkText|departmentEmail)"/.test(readQuestions(letterType)), 'Obsolete setup questions are absent');
-  assert(readQuestions(letterType).includes('data-email-editor-step') && module.handleFormSubmit, 'The editor waits for source-choice submission');
-  const sourceChoice=controls(readQuestions(letterType)).find(control=>control.attributes.name==='useExistingSources');
-  assert(Object.hasOwn(sourceChoice.attributes,'required') && sourceChoice.options.find(option=>Object.hasOwn(option.attributes,'selected')).attributes.value==='no', 'The source choice is required with No selected by default');
+  const documentQuestions=readQuestions(letterType);
+  assert(documentQuestions.includes('data-email-editor-step') && module.handleFormSubmit, 'Document Delivery uses the shared editor');
+  assert(!documentQuestions.includes('data-email-source-question') && !documentQuestions.includes('Do you want to use existing XSL and XML?'), 'Document Delivery has no second setup question');
+  assert(documentQuestions.includes('data-email-toolbar-upload="xsl"') && documentQuestions.includes('data-email-toolbar-upload="xml"'), 'The message action row offers XSL and XML uploads');
   assert.deepEqual(plain(module.stateFields), ['emailBody'], 'The form collects only the edited message');
   const validState = { letterType, loginMethod: 'saml', departmentEmail: 'ill+books@example.edu', emailBody: JSON.stringify([{tag:'p',children:[{text:'Hello '},{token:'patron-first-name'},{text:' '},{token:'patron-last-name'}]}]) };
   assert.equal(module.validateState(validState), null, 'An edited message must be ready to customize');
@@ -420,7 +421,8 @@ function validateEmailMetadata(generator) {
   }
 
   const variableList = controls(markup).find(control => Object.hasOwn(control.attributes, 'data-email-metadata-field'));
-  assert.equal(variableList.attributes.size, '8', 'Matching variables are shown in a visible list');
+  assert(markup.includes('data-email-variable-results role="listbox"'), 'Matching variables use a styled, keyboard-accessible list');
+  assert(markup.includes('class="email-variable-name"') && markup.includes('class="email-variable-example"') && markup.includes('class="email-variable-path"'), 'Each result includes a name bubble, XML example, and path');
   assert(!markup.includes('email-recommended-metadata'), 'The variable picker must not include recommended buttons');
   assert(variableList.options.find(option => option.attributes.value === 'item-title').text.startsWith('Title -'), 'The variable list shows field names and XML paths');
   for (const selected of ['local','saml','cas']) {

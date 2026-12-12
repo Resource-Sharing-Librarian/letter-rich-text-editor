@@ -4,74 +4,6 @@
     "document-delivery-notification-letter": {
       "questions": [
         {
-          "tag": "div",
-          "attributes": {
-            "class": "field field-wide email-source-question",
-            "data-email-source-question": true,
-            "data-letter-question": "document-delivery-notification-letter"
-          },
-          "controls": [
-            {
-              "tag": "select",
-              "attributes": {
-                "aria-controls": "document-delivery-notification-letter--source-inputs",
-                "aria-expanded": "false",
-                "aria-label": "Do you want to use existing XSL and XML?",
-                "data-email-use-sources": true,
-                "name": "useExistingSources",
-                "required": true
-              },
-              "options": [
-                {
-                  "attributes": {
-                    "selected": true,
-                    "value": "no"
-                  },
-                  "text": "No"
-                },
-                {
-                  "attributes": {
-                    "value": "yes"
-                  },
-                  "text": "Yes"
-                }
-              ]
-            },
-            {
-              "tag": "textarea",
-              "attributes": {
-                "aria-label": "Existing XSL",
-                "data-email-existing-xsl": true,
-                "name": "existingXsl",
-                "rows": "9",
-                "spellcheck": "false"
-              },
-              "text": ""
-            },
-            {
-              "tag": "textarea",
-              "attributes": {
-                "aria-label": "Existing XML",
-                "data-email-existing-xml": true,
-                "name": "existingXml",
-                "rows": "9",
-                "spellcheck": "false"
-              },
-              "text": ""
-            },
-            {
-              "tag": "button",
-              "attributes": {
-                "class": "button secondary",
-                "data-email-apply-sources": true,
-                "type": "button"
-              },
-              "text": "Apply sources"
-            }
-          ],
-          "markupHash": "de26b395e88ccab0cf66ab091cfdda39b7f3f181b6db44046c6875bca0f082ec"
-        },
-        {
           "tag": "fieldset",
           "attributes": {
             "class": "field email-message-field field-wide",
@@ -90,9 +22,11 @@
             {
               "tag": "select",
               "attributes": {
-                "aria-label": "Matching variables",
+                "aria-hidden": "true",
                 "data-email-metadata-field": true,
-                "size": "8"
+                "hidden": true,
+                "size": "8",
+                "tabindex": "-1"
               },
               "options": [
                 {
@@ -345,6 +279,22 @@
                 "type": "button"
               },
               "text": "Insert Choose / Otherwise"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "data-email-add-condition": "repeat",
+                "type": "button"
+              },
+              "text": "Insert Repeat / For Each"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "data-email-add-condition": "xpath",
+                "type": "button"
+              },
+              "text": "Insert XPath condition"
             },
             {
               "tag": "button",
@@ -780,6 +730,44 @@
               "text": "Replace With Alma Default XSL"
             },
             {
+              "tag": "button",
+              "attributes": {
+                "class": "email-toolbar-upload-button",
+                "data-email-toolbar-upload": "xsl",
+                "type": "button"
+              },
+              "text": "Upload XSL"
+            },
+            {
+              "tag": "input",
+              "attributes": {
+                "accept": ".xsl,.xslt,.xml,.txt",
+                "aria-label": "Upload XSL file",
+                "data-email-toolbar-file": "xsl",
+                "hidden": true,
+                "type": "file"
+              }
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "class": "email-toolbar-upload-button",
+                "data-email-toolbar-upload": "xml",
+                "type": "button"
+              },
+              "text": "Upload XML"
+            },
+            {
+              "tag": "input",
+              "attributes": {
+                "accept": ".xml,.txt",
+                "aria-label": "Upload XML file",
+                "data-email-toolbar-file": "xml",
+                "hidden": true,
+                "type": "file"
+              }
+            },
+            {
               "tag": "input",
               "attributes": {
                 "aria-label": "Table rows",
@@ -875,7 +863,7 @@
               "text": ""
             }
           ],
-          "markupHash": "e5032fca70fab8fa8c338e624aedf414244f160c39c6f19d997bb589ccdc1a60"
+          "markupHash": "54ba2797ab970bbf94b90422ede5ed5976ba4ae99197fe3a25606ecb8f4c7824"
         }
       ],
       "previewButtons": [

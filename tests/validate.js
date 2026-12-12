@@ -7,7 +7,7 @@ const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 const context = vm.createContext({window:{}});
 vm.runInContext(read('letters/registry.js'),context);
 const ids = Array.from(context.window.letterIds);
-assert.deepEqual(ids, ['document-delivery-notification-letter','upload-xsl-xml'], 'Document Delivery and the upload workspace are the available options');
+assert.deepEqual(ids, ['upload-xsl-xml','document-delivery-notification-letter'], 'Document Delivery and the upload workspace are the available options');
 const html = read('index.html');
 const selector = html.match(/<select name="letterType">([\s\S]*?)<\/select>/)[1];
 const choices = Array.from(selector.matchAll(/<option value="([^"]+)"/g), match => match[1]).filter(Boolean);
@@ -27,7 +27,7 @@ for (const id of ids) {
   }
   const questions = module.composeQuestions(read(`letters/${id}/questions.html`),read('shared/email-editor.html'));
   assert(questions.includes('data-email-editor-step='));
-  assert(module.requiresSourceUpload ? questions.includes('data-email-source-file="xsl"') && questions.includes('data-email-source-file="xml"') : questions.includes('data-email-use-sources required'));
+  assert(module.requiresSourceUpload ? questions.includes('data-email-source-file="xsl"') && questions.includes('data-email-source-file="xml"') : questions.includes('data-email-toolbar-upload="xsl"') && questions.includes('data-email-toolbar-upload="xml"'));
   assert(!/name="(?:loginMethod|downloadLinkText|departmentEmail)"/.test(questions),'Only the shared source setup is used');
   if (!module.requiresSourceUpload) assert(read(`letters/${id}/alma-default.xsl`).includes('<xsl:stylesheet'),'The separate Alma default is preserved');
 }

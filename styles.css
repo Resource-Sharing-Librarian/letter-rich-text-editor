@@ -1212,10 +1212,23 @@ textarea[aria-invalid="true"] {
 .email-all-metadata { align-items: start; display: grid; gap: 9px; grid-template-columns: minmax(0, 1fr); width: 100%; }
 .email-all-metadata label { display: grid; font-size: 0.82rem; gap: 5px; min-width: 0; }
 .email-all-metadata input, .email-all-metadata select { box-sizing: border-box; font: inherit; min-width: 0; padding: 8px; width: 100%; }
-.email-all-metadata select[size] { border-radius: 6px; }
-.email-all-metadata select[size] option { padding: 5px 6px; }
+.email-variable-results { background: #fff; border: 1px solid #d9b78e; border-radius: 6px; max-height: 300px; min-height: 120px; overflow: auto; width: 100%; }
+.email-variable-results:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.email-variable-result { border-bottom: 1px solid #f1e1ce; cursor: pointer; font-size: .82rem; line-height: 1.65; overflow-wrap: anywhere; padding: 9px; }
+.email-variable-result:last-child { border-bottom: 0; }
+.email-variable-result:hover { background: var(--accent-soft); }
+.email-variable-result.is-selected { background: var(--accent-soft); box-shadow: inset 3px 0 var(--email-metadata-color); }
+.email-variable-result .email-variable-name { background: var(--email-metadata-color); border-radius: 5px; color: #fff; display: inline-block; font-weight: 600; padding: 1px 7px; }
+.email-variable-example { color: #242424; }
+.email-variable-path { color: #52616d; font-family: Consolas, monospace; font-size: .93em; }
+.email-variable-empty { color: var(--muted); margin: 0; padding: 12px; }
 .email-all-metadata button { justify-self: start; }
 .email-all-metadata button:disabled { cursor: default; opacity: 0.5; }
+.email-message-actions .email-toolbar-upload-button { background: var(--brand); border-color: var(--brand); border-radius: 999px; color: #fff; }
+.email-message-actions .email-toolbar-upload-button:hover { background: #0055a5; }
+.email-message-actions [data-email-toolbar-upload-status],
+.email-message-actions [data-email-toolbar-upload-error] { flex-basis: 100%; font-size: .85rem; margin: 4px 0 0; }
+.email-message-actions [data-email-toolbar-upload-error] { color: #a32320; }
 @media (max-width: 650px) { .email-all-metadata { grid-template-columns: 1fr; } .email-all-metadata button { justify-self: start; } }
 
 .email-message-editor .email-label-token {
@@ -1347,6 +1360,13 @@ textarea[aria-invalid="true"] {
 
 .email-condition-expression { display: grid; gap: 8px; min-width: 0; }
 .email-condition-logic-group { display: grid; gap: 8px; border-left: 2px solid #b9cbdc; padding-left: 10px; margin-left: 2px; min-width: 0; }
+.email-xpath-condition { display: grid; gap: 6px; min-width: 0; width: 100%; }
+.email-xpath-condition textarea { box-sizing: border-box; font: .85rem/1.5 Consolas,monospace; width: 100%; min-width: 0; resize: vertical; }
+.email-xpath-condition small { color: #52677b; }
+.email-condition-actions [data-email-add-rule] { font-size: .75rem; }
+.email-condition-inline-actions { display: inline-flex; flex-wrap: wrap; gap: 7px; }
+.email-condition-inline-actions button { font-size: .7rem; }
+.email-layout-html, .email-layout-body { min-width: 0; }
 .email-condition-expression .email-condition-sentence { padding: 2px 0; }
 .email-condition-join { justify-self: start; width: auto; min-height: 30px; border-radius: 16px; padding: 4px 12px; background: #54708b; color: white; font-weight: 700; }
 .email-condition-join option { background: white; color: #17324d; }

@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "description": "Rich text editor for Alma letter XSL, starting with Document Delivery.",
   "scripts": {
-    "test": "node tests/validate.js && node tests/behavior.js && node tests/upload.js",
+    "test": "node tests/validate.js && node tests/behavior.js && node tests/upload.js && node tests/conditions.js",
     "start": "node server.cjs"
   }
 }

@@ -9,7 +9,7 @@
   const assert=(value,message)=>{if(!value)throw new Error(message);checks++;};
   try {
     const module=window.letterModules['upload-xsl-xml'];
-    const read=async file=>{const result=await fetch(new URL(file,location.origin+'/'),{cache:'no-store'});if(!result.ok)throw new Error(file);return result.text();};
+    const read=async file=>{const result=await fetch(new URL(file,new URL('../',location.href)),{cache:'no-store'});if(!result.ok)throw new Error(file);return result.text();};
     await module.prepareEditorAssets({loadText:read,templateFile:module.definition.templateFile,sampleFile:module.previewSamples['uploaded-xml'].file});
     const mount=document.getElementById('questions');
     mount.innerHTML=module.composeQuestions(await read('./letters/upload-xsl-xml/questions.html'),await read('./shared/email-editor.html')).replace('<template data-letter-questions>','').replace('</template>','');
