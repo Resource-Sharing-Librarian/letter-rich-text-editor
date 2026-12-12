@@ -39,6 +39,11 @@ let socket;
   const response=await send('Runtime.evaluate',{expression:'globalThis.conditionTestSource='+JSON.stringify(source)+';\n'+script,awaitPromise:true,returnByValue:true});
   if(response.exceptionDetails)throw new Error(JSON.stringify(response.exceptionDetails));
   const result=response.result.value;
+  if(result.artifacts){
+    if(!process.env.LETTER_EDITOR_CHECK_OUTPUT)throw new Error('Set LETTER_EDITOR_CHECK_OUTPUT to save the independent-comparison inputs.');
+    fs.writeFileSync(process.env.LETTER_EDITOR_CHECK_OUTPUT,JSON.stringify(result.artifacts));delete result.artifacts;
+    result.artifactFile=process.env.LETTER_EDITOR_CHECK_OUTPUT;
+  }
   console.log(JSON.stringify({site,...result},null,2));
   if(!result.passed)process.exitCode=1;
 })().catch(error=>{console.error(error);process.exitCode=1;}).finally(()=>{socket?.close();browser.kill();});

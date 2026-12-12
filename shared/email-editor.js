@@ -313,7 +313,8 @@
         : node.localName === 'variable' ? 'Variable: ' + readable(node.getAttribute('name') || '')
         : node.localName === 'img' ? 'Image: ' + (node.getAttribute('alt') || node.getAttribute('src') || 'Image')
         : 'Template: ' + readable(node.localName);
-      sourceFragments.set(key, {linkText,markup: new XMLSerializer().serializeToString(node), label: value?.metadata || caption, path:value?.path, kind, hidden:['attribute','head','style'].includes(node.localName), details: value ? [] : sourceDetails(node)});
+      const regionCall=node.localName==='call-template' && /^(head|header|letterHeader|lastFooter|footer|letterFooter|generalStyle|bodyStyleCss)$/.test(node.getAttribute('name'));
+      sourceFragments.set(key, {linkText,markup: new XMLSerializer().serializeToString(node), label: value?.metadata || caption, path:value?.path, kind, hidden:regionCall || ['attribute','head','style'].includes(node.localName), details: value ? [] : sourceDetails(node)});
       return {source: key};
     }
     function sourceField(path) {
@@ -386,7 +387,7 @@
             if (literal) return splitAlmaLabels(literal[1] ?? literal[2]);
           }
           if (['if','choose','when','otherwise','for-each'].includes(node.localName)) return [section(node, inheritedBorder, inheritedPadding)];
-          if (node.localName === 'call-template' && ['head','header','letterHeader','lastFooter','footer','letterFooter','generalStyle','bodyStyleCss'].includes(node.getAttribute('name'))) return [];
+          if (node.localName === 'call-template' && ['head','header','letterHeader','lastFooter','footer','letterFooter','generalStyle','bodyStyleCss'].includes(node.getAttribute('name'))) return body.localName==='template' ? [preserve(node)] : [];
           return [preserve(node)];
         }
         const tag = ({b:'strong',i:'em',font:'span',center:'div'})[node.localName] || node.localName;
@@ -784,7 +785,7 @@
     if (!emailEditor) return;
     for (const chip of emailEditor.querySelectorAll('[data-email-source], [data-email-section]')) {
       const source = sourceFragments.get(chip.dataset.emailSource || chip.dataset.emailSection);
-      chip.hidden = source ? !isSourceVisible(source.markup, editorContext) : true;
+      chip.hidden = source ? source.hidden || !isSourceVisible(source.markup, editorContext) : true;
     }
   }
 
@@ -2171,7 +2172,13 @@
       return literal(String(value));
     }
     function expand(expression, scope) {
-      return expression.replace(/('[^']*'|"[^"]*")|\$([\w.-]+)/g, (match,quoted,name) => {
+      let bracketDepth=0;
+      const positioned=expression.replace(/('[^']*'|"[^"]*")|\[|\]|\b(position|last)\(\s*\)/g,(match,quoted,fn)=>{
+        if(quoted)return match;
+        if(match==='['){bracketDepth++;return match;}if(match===']'){bracketDepth--;return match;}
+        return bracketDepth?match:String(scope[fn==='position'?'__position':'__size'] || 1);
+      });
+      return positioned.replace(/('[^']*'|"[^"]*")|\$([\w.-]+)/g, (match,quoted,name) => {
         if (quoted) return match;
         if (!Object.hasOwn(scope, name)) throw new Error('Unresolved XSL variable: ' + name);
         return scopeLiteral(scope[name]);
@@ -2187,6 +2194,28 @@
     function evaluate(expression, context, scope, type = XPathResult.STRING_TYPE) {
       const result = xml.evaluate(expand(expression,scope), context, null, type, null);
       return type === XPathResult.BOOLEAN_TYPE ? result.booleanValue : type === XPathResult.ORDERED_NODE_SNAPSHOT_TYPE ? result : result.stringValue;
+    }
+    function attributeValue(value,context,scope) {
+      let result='';
+      for(let index=0;index<value.length;index++) {
+        const char=value[index];
+        if((char==='{' || char==='}') && value[index+1]===char){result+=char;index++;continue;}
+        if(char!=='{'){result+=char;continue;}
+        let end=index+1,quote='';
+        for(;end<value.length;end++){const current=value[end];if(quote){if(current===quote)quote='';}else if(current==="'" || current==='"')quote=current;else if(current==='}')break;}
+        if(end===value.length)throw new Error('An attribute expression has no closing brace.');
+        result+=evaluate(value.slice(index+1,end),context,scope);index=end;
+      }
+      return result;
+    }
+    function safePreviewImage(value) {
+      const url=String(value || '').trim();
+      return safeImageUrl(url) || (/^cid:[\w.@+-]+$/i.test(url) || /^[\w.@+-]+\.(?:png|jpe?g|gif|svg|webp)$/i.test(url) ? url : '');
+    }
+    function setPreviewAttribute(element,name,value) {
+      if(name==='src'){const url=safePreviewImage(value);if(url)element.setAttribute(name,url);}
+      else if(name==='href'){const url=safeLink(value);if(url)element.setAttribute(name,url);}
+      else if(['style','class','alt','title','width','height','lang'].includes(name))element.setAttribute(name,value);
     }
     function appendChildren(parent, source, context = xml, inherited = {}, depth = 0) {
       if (depth > 40) throw new Error('Template nesting exceeds the preview limit.');
@@ -2206,14 +2235,14 @@
             if (branch) append(parent, branch);
           } else if (name === 'for-each') {
             const matches = evaluate(node.getAttribute('select'), context, scope, XPathResult.ORDERED_NODE_SNAPSHOT_TYPE);
-            for (let index = 0; index < matches.snapshotLength; index++) append(parent, node, matches.snapshotItem(index));
+            for (let index = 0; index < matches.snapshotLength; index++) appendChildren(parent,node,matches.snapshotItem(index),{...scope,__position:index+1,__size:matches.snapshotLength},depth+1);
           } else if (name === 'variable' || name === 'param') {
             if (name === 'param' && Object.hasOwn(scope, node.getAttribute('name'))) continue;
             if(node.hasAttribute('select'))scope[node.getAttribute('name')]=captureValue(node.getAttribute('select'),context,scope);
             else {const value=document.createElement('span');append(value);scope[node.getAttribute('name')]=value.textContent;}
           } else if (name === 'attribute') {
             const value = document.createElement('span'); append(value);
-            if (['href','style','class'].includes(node.getAttribute('name'))) parent.setAttribute(node.getAttribute('name'), value.textContent);
+            setPreviewAttribute(parent,node.getAttribute('name'),value.textContent);
           } else if (name === 'call-template') {
             const templateName = node.getAttribute('name');
             const template = templates.find(item => item.getAttribute('name') === templateName);
@@ -2234,17 +2263,19 @@
         }
         if (['html','body'].includes(node.localName)) { append(); continue; }
         if (node.localName === 'head') continue;
-        if (node.localName === 'img' && (safeImageUrl(node.getAttribute('src')) || node.getAttribute('src') === 'cid:logo.jpg' || Object.values(barcodeTokens).some(barcode => barcode.src === node.getAttribute('src')))) {
+        if (node.localName === 'img') {
           const image = document.createElement('img');
-          image.setAttribute('src', node.getAttribute('src'));
-          image.setAttribute('alt', node.getAttribute('alt') ?? 'Image');
-          if (safeImageUrl(node.getAttribute('src'))) image.setAttribute('style','max-width:100%;height:auto;');
-          parent.append(image);
+          for(const attribute of node.attributes)setPreviewAttribute(image,attribute.name,attributeValue(attribute.value,context,scope));
+          append(image);
+          if(image.hasAttribute('src')){image.style.maxWidth='100%';if(!image.hasAttribute('alt'))image.setAttribute('alt','Image');parent.append(image);}
           continue;
         }
-        if (!allowedTags.has(node.localName)) continue;
-        const element = document.createElement(node.localName);
-        for (const attribute of node.attributes) if (['class','style','href'].includes(attribute.name)) element.setAttribute(attribute.name, attribute.value.replace(/\{\{/g, '{').replace(/\}\}/g, '}'));
+        const tag=({b:'strong',i:'em',font:'span',center:'div'})[node.localName] || node.localName;
+        if (!allowedTags.has(tag)) continue;
+        const element = document.createElement(tag);
+        for (const attribute of node.attributes) setPreviewAttribute(element,attribute.name,attributeValue(attribute.value,context,scope));
+        if(node.localName==='font'){if(fontSizes[node.getAttribute('size')])element.style.fontSize=fontSizes[node.getAttribute('size')];if(node.getAttribute('color'))element.style.color=node.getAttribute('color');}
+        if(node.localName==='center')element.style.textAlign='center';
         append(element);
         parent.append(element);
       }

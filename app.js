@@ -827,7 +827,7 @@ function replacePreviewBarcodeImages(root) {
     const src = image.getAttribute('src') || '';
     const isAlmaLogo = src === ALMA_CONFIGURED_LOGO_SRC;
     const isInternalIdBarcode = src.includes('resource_sharing_request_id');
-    const isItemBarcode = altText === 'Item Barcode' || src.includes('item_id_barcode');
+    const isItemBarcode = altText === 'Item Barcode' || src.includes('item_id_barcode') || /^cid:Barcode\d+\.png$/i.test(src);
     const isBorrowingReceiveBarcode = src.includes('Barcode.png') || altText === 'Barcode';
     const isShippingSlipBarcode = altText === 'Barcode1'
       || altText === 'qualifier'

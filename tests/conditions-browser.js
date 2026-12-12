@@ -29,6 +29,10 @@
   const doc=new DOMParser().parseFromString(generated,'application/xml');
   assert(!doc.querySelector('parsererror') && doc.querySelectorAll('.messageBody').length===2,'Editing a literal preserves both original message modes and valid XML');
   assert(generated.includes('External ID: edited') && generated.includes('useCourierRouting'),'Editing text preserves helper variables and routing rules');
+  const calls=Array.from(doc.getElementsByTagNameNS('http://www.w3.org/1999/XSL/Transform','call-template')).map(node=>node.getAttribute('name'));
+  const originalDoc=new DOMParser().parseFromString(globalThis.conditionTestSource,'application/xml');
+  const originalCalls=Array.from(originalDoc.getElementsByTagNameNS('http://www.w3.org/1999/XSL/Transform','call-template')).map(node=>node.getAttribute('name'));
+  assert(['head','lastFooter'].every(name=>calls.filter(value=>value===name).length===originalCalls.filter(value=>value===name).length),'Editing a message mode preserves its original library header and footer calls');
   const fallback=module.buildFallbackPreview(sample,{emailBody:body()},generated);
   assert(!fallback.includes('Preview unavailable') && fallback.includes('Condition Book'),'The full physical-slip branch previews with its XML');
   assert(Array.from(new DOMParser().parseFromString(fallback,'text/html').querySelectorAll('td')).some(node=>node.textContent.trim()==='USPS'),'False boolean routing variables do not become truthy text in the fallback preview');
