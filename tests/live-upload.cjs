@@ -36,7 +36,8 @@ let socket;
   if(path.basename(scriptName)!==scriptName)throw new Error('The browser check must be a file in tests.');
   const script=fs.readFileSync(path.join(__dirname,scriptName),'utf8');
   const source=process.argv[3] ? fs.readFileSync(process.argv[3],'utf8') : '';
-  const response=await send('Runtime.evaluate',{expression:'globalThis.conditionTestSource='+JSON.stringify(source)+';\n'+script,awaitPromise:true,returnByValue:true});
+  const cases=process.env.LETTER_EDITOR_CHECK_INPUT ? JSON.parse(fs.readFileSync(process.env.LETTER_EDITOR_CHECK_INPUT,'utf8')).cases.map(({name,xml})=>({name,xml})) : [];
+  const response=await send('Runtime.evaluate',{expression:'globalThis.conditionTestSource='+JSON.stringify(source)+';globalThis.conditionTestCases='+JSON.stringify(cases)+';\n'+script,awaitPromise:true,returnByValue:true});
   if(response.exceptionDetails)throw new Error(JSON.stringify(response.exceptionDetails));
   const result=response.result.value;
   if(result.artifacts){

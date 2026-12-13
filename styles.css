@@ -1373,6 +1373,10 @@ textarea[aria-invalid="true"] {
 .email-value-bubbles textarea.email-value-literal { width: 100%; min-height: 6rem; resize: vertical; }
 .email-value-bubbles option { background: white; color: #17324d; }
 .email-comparison-bubbles > .email-condition-rule-select { width: auto; max-width: 100%; }
+.email-helper-controls { display: grid; gap: 10px; min-width: 0; width: 100%; }
+.email-helper-controls > label { display: grid; gap: 4px; max-width: 24rem; }
+.email-helper-controls input, .email-helper-controls select { max-width: 100%; }
+.email-value-bubbles [data-email-value-base], [data-email-repeat-base-control] { max-width: min(28rem,100%); }
 .email-condition-sentence [data-email-repeat-xpath] { box-sizing: border-box; flex: 1 1 20rem; min-width: 0; max-width: 100%; font: .85rem/1.5 Consolas,monospace; }
 .email-condition-actions [data-email-add-rule] { font-size: .75rem; }
 .email-condition-inline-actions { display: inline-flex; flex-wrap: wrap; gap: 7px; }

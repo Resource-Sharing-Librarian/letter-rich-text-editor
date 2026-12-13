@@ -283,6 +283,14 @@
             {
               "tag": "button",
               "attributes": {
+                "data-email-add-condition": "helper",
+                "type": "button"
+              },
+              "text": "Define helper value"
+            },
+            {
+              "tag": "button",
+              "attributes": {
                 "data-email-add-condition": "choose",
                 "type": "button"
               },
@@ -871,7 +879,7 @@
               "text": ""
             }
           ],
-          "markupHash": "cd008e5b0ac799ebf7ac7c1b768f7361471acc3c26d4d0a2a60c754b7bae7a8d"
+          "markupHash": "395d6805f21c2372506a3cfd017260d5cd708803779582306e737e1be3719cc6"
         }
       ],
       "previewButtons": [
