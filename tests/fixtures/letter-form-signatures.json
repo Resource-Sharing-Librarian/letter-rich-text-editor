@@ -275,6 +275,14 @@
             {
               "tag": "button",
               "attributes": {
+                "data-email-add-condition": "choose",
+                "type": "button"
+              },
+              "text": "Insert Choose / Otherwise"
+            },
+            {
+              "tag": "button",
+              "attributes": {
                 "data-email-add-condition": "visual",
                 "type": "button"
               },
@@ -327,14 +335,6 @@
                 "type": "button"
               },
               "text": "Insert blank line"
-            },
-            {
-              "tag": "button",
-              "attributes": {
-                "data-email-add-condition": "choose",
-                "type": "button"
-              },
-              "text": "Insert Choose / Otherwise"
             },
             {
               "tag": "button",
@@ -919,7 +919,7 @@
               "text": ""
             }
           ],
-          "markupHash": "c8c9000d324056bc8bdc62e01a974378e925a4fc2858aadacd2382224cc55766"
+          "markupHash": "7420c7b8c79d7da56a3920e7ebb1cf09dd7ef82d94ef834e97ab0c5cadffeb21"
         }
       ],
       "previewButtons": [

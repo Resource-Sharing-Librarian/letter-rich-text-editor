@@ -1288,6 +1288,10 @@ textarea[aria-invalid="true"] {
 .email-condition-controls button { background: var(--brand); color: white; border-radius: 6px; padding: 12px; }
 .email-condition-controls button:disabled { opacity: .5; cursor: not-allowed; }
 .email-condition-controls [hidden] { display: none; }
+.email-advanced-conditions { width: 100%; margin-top: 14px; }
+.email-advanced-conditions > summary { cursor: pointer; padding: 10px 12px; border: 1px solid #bbcee0; border-radius: 6px; background: #e3edf7; color: var(--brand); font-weight: 600; }
+.email-advanced-conditions[open] > summary { margin-bottom: 12px; }
+.email-advanced-conditions > summary:focus-visible { outline: 2px solid var(--brand); outline-offset: 3px; }
 
 .email-message-editor .email-layout-td > p:last-child,
 .email-message-editor .email-layout-th > p:last-child { margin-bottom: 0; }
