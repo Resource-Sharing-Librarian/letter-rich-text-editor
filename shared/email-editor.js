@@ -2512,7 +2512,7 @@
   }
   const previewIncludeTemplates = options.previewIncludeTemplates || "";
 
-  function buildFallbackPreview(xmlText, state, xslText) {
+  function buildFallbackPreview(xmlText, state, xslText, {documentMode=false} = {}) {
     if (!state.emailBody) return '';
     const parser = new DOMParser();
     const xml = parser.parseFromString(xmlText, 'application/xml');
@@ -2522,9 +2522,9 @@
     const includes = parser.parseFromString(`<includes xmlns:xsl="${xslNamespace}">${previewIncludeTemplates}</includes>`, 'application/xml');
     const templates = [...Array.from(blueprint.getElementsByTagNameNS(xslNamespace, 'template')), ...Array.from(includes.getElementsByTagNameNS(xslNamespace, 'template'))];
     const globals = Array.from(blueprint.documentElement.children).filter(node => node.namespaceURI === xslNamespace && ['variable','param'].includes(node.localName));
-    const output = document.createElement('div');
-    output.style.fontFamily = 'Arial, sans-serif';
-    output.style.color = '#333333';
+    const previewDocument=documentMode?document.implementation.createHTMLDocument('Letter preview'):null;
+    const output = previewDocument?previewDocument.body:document.createElement('div');
+    if(!documentMode){output.style.fontFamily = 'Arial, sans-serif';output.style.color = '#333333';}
     let steps = 0;
     const literal = value => value.includes("'") ? 'concat(' + value.split("'").map(part => "'" + part + "'").join(',"\'",') + ')' : "'" + value + "'";
     function nodePath(node) {
@@ -2583,14 +2583,15 @@
     function setPreviewAttribute(element,name,value) {
       if(name==='src'){const url=safePreviewImage(value);if(url)element.setAttribute(name,url);}
       else if(name==='href'){const url=safeLink(value);if(url)element.setAttribute(name,url);}
-      else if(['style','class','alt','title','width','height','lang'].includes(name))element.setAttribute(name,value);
+      else if(['style','class','alt','title','width','height','lang',...(documentMode?['id','dir','media','type','border','cellpadding','cellspacing','colspan','rowspan','align','valign','bgcolor','color','size','face','role','scope','nowrap','start','reversed']:[])].includes(name))element.setAttribute(name,value);
     }
-    function appendChildren(parent, source, context = xml, inherited = {}, depth = 0) {
+    function appendChildren(host, source, context = xml, inherited = {}, depth = 0) {
       if (depth > 40) throw new Error('Template nesting exceeds the preview limit.');
       const scope = {...inherited};
       for (const node of source.childNodes) {
+        const parent=documentMode && host===previewDocument.documentElement && node.namespaceURI!==xslNamespace?previewDocument.body:host;
         if (++steps > 10000) throw new Error('The sample exceeds the preview limit.');
-        if (node.nodeType === 3) { if (node.nodeValue.trim()) parent.append(document.createTextNode(node.nodeValue)); continue; }
+        if (node.nodeType === 3) { if (/[^\t\n\r ]/.test(node.nodeValue)) parent.append(document.createTextNode(node.nodeValue)); continue; }
         if (node.nodeType !== 1) continue;
         const append = (target = parent, branch = node, ctx = context) => appendChildren(target, branch, ctx, scope, depth + 1);
         if (node.namespaceURI === xslNamespace) {
@@ -2629,21 +2630,30 @@
           } else throw new Error('The sample preview does not support xsl:' + name + '. The original XSL is preserved in the generated code.');
           continue;
         }
+        if(documentMode && ['html','head','body'].includes(node.localName)){
+          const target=node.localName==='html'?previewDocument.documentElement:node.localName==='head'?previewDocument.head:previewDocument.body;
+          for(const attr of node.attributes)setPreviewAttribute(target,attr.name,attributeValue(attr.value,context,scope));
+          appendChildren(target,node,context,scope,depth+1);continue;
+        }
+        if(documentMode && node.localName==='style'){
+          const style=previewDocument.createElement('style');for(const attr of node.attributes)if(['media','type','id'].includes(attr.name))style.setAttribute(attr.name,attr.value);append(style);parent.append(style);continue;
+        }
+        if(documentMode && node.localName==='title'){previewDocument.title=node.textContent;continue;}
         if (['html','body'].includes(node.localName)) { append(); continue; }
         if (node.localName === 'head') continue;
         if (node.localName === 'img') {
           const image = document.createElement('img');
           for(const attribute of node.attributes)setPreviewAttribute(image,attribute.name,attributeValue(attribute.value,context,scope));
           append(image);
-          if(image.hasAttribute('src')){image.style.maxWidth='100%';if(!image.hasAttribute('alt'))image.setAttribute('alt','Image');parent.append(image);}
+          if(image.hasAttribute('src')){if(!documentMode)image.style.maxWidth='100%';if(!image.hasAttribute('alt'))image.setAttribute('alt','Image');parent.append(image);}
           continue;
         }
-        const tag=({b:'strong',i:'em',font:'span',center:'div'})[node.localName] || node.localName;
-        if (!allowedTags.has(tag)) continue;
+        const tag=documentMode?node.localName:({b:'strong',i:'em',font:'span',center:'div'})[node.localName] || node.localName;
+        if (!allowedTags.has(tag) && !(documentMode && ['b','i','font','center'].includes(tag))) continue;
         const element = document.createElement(tag);
         for (const attribute of node.attributes) setPreviewAttribute(element,attribute.name,attributeValue(attribute.value,context,scope));
-        if(node.localName==='font'){if(fontSizes[node.getAttribute('size')])element.style.fontSize=fontSizes[node.getAttribute('size')];if(node.getAttribute('color'))element.style.color=node.getAttribute('color');}
-        if(node.localName==='center')element.style.textAlign='center';
+        if(!documentMode && node.localName==='font'){if(fontSizes[node.getAttribute('size')])element.style.fontSize=fontSizes[node.getAttribute('size')];if(node.getAttribute('color'))element.style.color=node.getAttribute('color');}
+        if(!documentMode && node.localName==='center')element.style.textAlign='center';
         append(element);
         parent.append(element);
       }
@@ -2660,7 +2670,7 @@
       notice.textContent = 'Preview unavailable: ' + error.message;
       output.append(notice);
     }
-    return output.outerHTML;
+    return documentMode?previewDocument.documentElement.outerHTML:output.outerHTML;
   }
 
 
@@ -2699,6 +2709,7 @@
 
   return {
     previewFormat: 'email',
+    buildPreviewDocument(xmlText,state,xslText){return buildFallbackPreview(xmlText,state,xslText,{documentMode:true});},
     stateFields: ['emailBody'],
     trimFields: [],
     dependentFields: [],

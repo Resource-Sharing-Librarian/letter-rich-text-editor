@@ -22,6 +22,8 @@ const sampleXmlCache = {};
 let toastTimeoutId = null;
 let fieldErrorIdCounter = 0;
 let selectedPreviewSample = 'book';
+let letterPreviewEpoch=0;
+let disposeLetterPreview=null;
 const PREVIEW_PAGE_WIDTH = 816;
 const PREVIEW_PAGE_HEIGHT = 1056;
 const PREVIEW_PAGE_MARGIN = 48;
@@ -821,7 +823,7 @@ function cleanPreviewPlaceholderLabels(root) {
   });
 }
 
-function replacePreviewBarcodeImages(root) {
+function replacePreviewBarcodeImages(root, {preserveLayout=false} = {}) {
   root.querySelectorAll('img').forEach((image) => {
     const altText = (image.getAttribute('alt') || '').trim();
     const src = image.getAttribute('src') || '';
@@ -864,7 +866,8 @@ function replacePreviewBarcodeImages(root) {
         : 'preview barcode';
 
     image.setAttribute('src', previewBarcodeSrc);
-    image.setAttribute('alt', previewBarcodeAlt);
+    if(!preserveLayout || !image.hasAttribute('alt'))image.setAttribute('alt', previewBarcodeAlt);
+    if(preserveLayout)return;
     image.setAttribute('width', '224');
     image.setAttribute('height', '104');
     image.style.width = '224px';
@@ -1019,8 +1022,96 @@ function updateXslLineCount(text) {
   xslLineCount.textContent = `Line count: ${lineCount}`;
 }
 
+function activateLetterPrintStyles(doc, forcePaper=false) {
+  const swapMedia=text=>text.replace(/\b(print|screen)\b/gi,word=>word.toLowerCase()==='print'?'screen':'print');
+  const pages=[];let printLayout=forcePaper;
+  function inspect(rules,active){for(const rule of rules){
+    if(rule.media){const original=rule.media.mediaText;if(/\bprint\b/i.test(original))printLayout=true;rule.media.mediaText=swapMedia(original);if(rule.cssRules)inspect(rule.cssRules,active&&doc.defaultView.matchMedia(rule.media.mediaText).matches);}
+    else if(rule.type===6){if(active && (!rule.selectorText || rule.selectorText===':first'))pages.push(rule.style);printLayout=true;}
+    else if(rule.cssRules)inspect(rule.cssRules,active&&(rule.type!==12 || doc.defaultView.CSS.supports(rule.conditionText)));
+  }}
+  for(const style of doc.querySelectorAll('style')){
+    if(/\bprint\b/i.test(style.media))printLayout=true;
+    if(style.media)style.media=swapMedia(style.media);
+    if(style.sheet)inspect(style.sheet.cssRules,!style.media || doc.defaultView.matchMedia(style.media).matches);
+  }
+  function pixels(value,fallback){
+    if(!value || value==='auto')return fallback;
+    const ruler=doc.createElement('div');ruler.style.cssText='all:initial;position:absolute;left:-10000px;height:0;border:0;padding:0;margin:0;';ruler.style.setProperty('width',value,'important');doc.body.append(ruler);const width=ruler.getBoundingClientRect().width;ruler.remove();return Number.isFinite(width)&&width>=0?width:fallback;
+  }
+  const paper={printLayout,width:816,height:1056,top:38.4,right:38.4,bottom:38.4,left:38.4};
+  const sizes={letter:[816,1056],legal:[816,1344],a4:[793.7,1122.52],a5:[559.37,793.7],tabloid:[1056,1632]};
+  for(const style of pages){
+    const size=style.getPropertyValue('size').trim().toLowerCase(),parts=size.split(/\s+/);
+    const named=parts.find(part=>sizes[part]);if(named)[paper.width,paper.height]=sizes[named];
+    else if(parts.length===2 && /\d/.test(parts[0])){paper.width=pixels(parts[0],paper.width);paper.height=pixels(parts[1],paper.height);}
+    if(parts.includes('landscape')&&paper.width<paper.height)[paper.width,paper.height]=[paper.height,paper.width];
+    if(parts.includes('portrait')&&paper.width>paper.height)[paper.width,paper.height]=[paper.height,paper.width];
+    for(const side of ['top','right','bottom','left']){const margin=style.getPropertyValue('margin-'+side);if(margin)paper[side]=pixels(margin,paper[side]);}
+  }
+  if(!printLayout){paper.width=498;paper.height=0;paper.top=paper.right=paper.bottom=paper.left=0;}
+  paper.contentWidth=Math.max(100,paper.width-paper.left-paper.right);
+  paper.contentHeight=Math.max(1,paper.height-paper.top-paper.bottom);
+  return paper;
+}
+
+async function renderIsolatedLetterPreview(markup,{epoch,printLayout=false}={}) {
+  const doc=new DOMParser().parseFromString(markup,'text/html');
+  // Imported styles stay inside this script-free document, away from editor UI.
+  doc.querySelectorAll('script,iframe,object,embed,link,base,meta[http-equiv]').forEach(node=>node.remove());
+  for(const element of doc.querySelectorAll('*'))for(const attribute of Array.from(element.attributes))if(/^on/i.test(attribute.name))element.removeAttribute(attribute.name);
+  const policy=doc.createElement('meta');policy.httpEquiv='Content-Security-Policy';policy.content="default-src 'none'; style-src 'unsafe-inline'; img-src data: https: http:; font-src data:; form-action 'none'; base-uri 'none'";doc.head.prepend(policy);
+  cleanPreviewPlaceholderLabels(doc);replacePreviewBarcodeImages(doc,{preserveLayout:true});
+  const stage=document.createElement('div');stage.className='letter-document-stage';
+  const paper=document.createElement('div');paper.className='letter-document-paper';
+  const frame=document.createElement('iframe');frame.className='letter-document-frame';frame.title='Letter preview using XSL print styles';frame.setAttribute('sandbox','allow-same-origin');frame.setAttribute('referrerpolicy','no-referrer');frame.setAttribute('scrolling','no');
+  paper.append(frame);stage.append(paper);
+  renderedPreview.classList.add('is-document-preview');renderedPreview.classList.remove('is-paginated');renderedPreview.replaceChildren(stage);
+  let settings,observer,scheduled=false,disposed=false;
+  function size(){
+    if(disposed || epoch!==letterPreviewEpoch || !frame.isConnected || !settings)return;
+    const content=frame.contentDocument,body=content.body,css=content.defaultView.getComputedStyle(body);
+    const bottom=Math.max(body.getBoundingClientRect().bottom,...Array.from(body.children).map(node=>node.getBoundingClientRect().bottom));
+    const contentHeight=Math.max(1,Math.ceil(bottom+(parseFloat(css.marginBottom)||0)));
+    const frameHeight=Math.max(settings.contentHeight,contentHeight);
+    frame.style.height=frameHeight+'px';
+    const height=Math.max(settings.height,settings.top+frameHeight+settings.bottom);
+    paper.style.width=settings.width+'px';paper.style.height=height+'px';
+    const available=Math.max(160,renderedPreview.clientWidth-34),scale=Math.min(1,available/settings.width);
+    paper.style.transform='scale('+scale+')';stage.style.width=settings.width*scale+'px';stage.style.height=height*scale+'px';
+    stage.dataset.pageWidth=String(settings.width);stage.dataset.pageHeight=String(settings.height);stage.dataset.contentWidth=String(settings.contentWidth);
+  }
+  function schedule(){if(scheduled||disposed)return;scheduled=true;requestAnimationFrame(()=>{scheduled=false;size();});}
+  disposeLetterPreview=()=>{disposed=true;observer?.disconnect();window.removeEventListener('resize',schedule);};
+  await new Promise((resolve,reject)=>{
+    let complete=false;
+    const started=Date.now();
+    function ready(){
+      if(complete)return;
+      if(disposed || epoch!==letterPreviewEpoch || !frame.isConnected){complete=true;resolve();return;}
+      const content=frame.contentDocument;
+      if(!content || content.URL!=='about:srcdoc' || content.readyState==='loading'){
+        if(Date.now()-started>10000){complete=true;reject(new Error('The preview document could not be loaded.'));return;}setTimeout(ready,25);return;
+      }
+      complete=true;settings=activateLetterPrintStyles(content,printLayout);
+      renderedPreview.classList.toggle('is-print-preview',settings.printLayout);renderedPreview.classList.toggle('is-email-preview',!settings.printLayout);
+      frame.style.left=settings.left+'px';frame.style.top=settings.top+'px';frame.style.width=settings.contentWidth+'px';frame.style.height=settings.contentHeight+'px';
+      const htmlCss=content.defaultView.getComputedStyle(content.documentElement),bodyCss=content.defaultView.getComputedStyle(content.body);
+      if(htmlCss.backgroundColor==='rgba(0, 0, 0, 0)'&&bodyCss.backgroundColor==='rgba(0, 0, 0, 0)')content.documentElement.style.backgroundColor='white';
+      content.addEventListener('click',event=>{if(event.target.closest('a'))event.preventDefault();});
+      for(const image of content.images){image.addEventListener('load',schedule);image.addEventListener('error',schedule);}
+      content.fonts?.ready.then(schedule);size();
+      observer=new ResizeObserver(schedule);observer.observe(content.body);window.addEventListener('resize',schedule);frame.dataset.previewReady='true';resolve();
+    }
+    frame.addEventListener('load',ready,{once:true});frame.srcdoc=doc.documentElement.outerHTML;setTimeout(ready,0);
+  });
+}
+
 async function renderTransformedOutput(xslText, state) {
+  const epoch=++letterPreviewEpoch;
+  disposeLetterPreview?.();disposeLetterPreview=null;
   renderedPreview.innerHTML = '';
+  renderedPreview.classList.remove('is-print-preview','is-document-preview');
   const isEmailPreview = getLetterModule(state.letterType)?.previewFormat === 'email';
   renderedPreview.classList.toggle('is-email-preview', isEmailPreview);
   renderedPreview.classList.remove('is-paginated');
@@ -1028,6 +1119,21 @@ async function renderTransformedOutput(xslText, state) {
     'section-split-layout',
     Boolean(getLetterModule(state.letterType)?.usesSplitLayout?.(state))
   );
+
+  const documentBuilder=getLetterModule(state.letterType)?.buildPreviewDocument;
+  if(documentBuilder){
+    try{
+      let xmlText=applyLibraryNameToPreviewXml(await getSampleXml(selectedPreviewSample,state.letterType),state);
+      if(!isEmailPreview)xmlText=applyCurrentDateToPreviewXml(xmlText);
+      let markup='';
+      if(window.XSLTProcessor){
+        try{const parser=new DOMParser(),processor=new XSLTProcessor();processor.importStylesheet(parser.parseFromString(normalizeXmlForParsing(buildPreviewSafeXsl(xslText,state)),'application/xml'));const result=processor.transformToDocument(parser.parseFromString(normalizeXmlForParsing(xmlText),'application/xml'));markup=result?.documentElement?.outerHTML || '';}catch(error){console.warn('Using the shared letter preview renderer.',error);}
+      }
+      if(!markup)markup=documentBuilder(xmlText,state,xslText);
+      if(epoch!==letterPreviewEpoch)return;
+      if(markup){await renderIsolatedLetterPreview(markup,{epoch,printLayout:/@page\b|@media\s+[^{}]*print|media\s*=\s*["'][^"']*print/i.test(xslText)});return;}
+    }catch(error){console.error(error);if(epoch===letterPreviewEpoch)renderedPreview.textContent='Preview unavailable: '+error.message;return;}
+  }
 
   if (!window.XSLTProcessor) {
     const buildFallback = getLetterModule(state.letterType)?.buildFallbackPreview;
@@ -1104,6 +1210,7 @@ async function render() {
   clearAllFieldErrors();
 
   if (!state.letterType) {
+    letterPreviewEpoch++;disposeLetterPreview?.();disposeLetterPreview=null;
     preview.textContent = '';
     updateXslLineCount('');
     renderedPreview.innerHTML = '';
@@ -1296,6 +1403,7 @@ downloadXslButton.addEventListener('click', () => {
 });
 
 resetButton.addEventListener('click', () => {
+  letterPreviewEpoch++;disposeLetterPreview?.();disposeLetterPreview=null;
   window.requestAnimationFrame(() => {
     resetLetterFields({restoreSources: true});
     form.elements.letterType.value = '';

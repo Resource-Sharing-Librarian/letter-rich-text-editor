@@ -1,0 +1,27 @@
+<!doctype html><meta charset="utf-8"><title>Preview focused checks</title>
+<h1>Preview focused checks</h1><pre id="result">Running…</pre><iframe id="app" src="/index.html" style="width:100%;height:800px"></iframe>
+<script>
+(async()=>{
+ const checks=[],frame=document.querySelector('#app'),output=document.querySelector('#result');
+ const wait=async test=>{const end=Date.now()+20000;while(!test()){if(Date.now()>end)throw Error('Timed out');await new Promise(r=>setTimeout(r,50));}};
+ const assert=(ok,label)=>{if(!ok)throw Error(label);checks.push(label);};
+ try{
+  await wait(()=>frame.contentWindow.activateLetterPrintStyles && frame.contentWindow.letterModules?.['document-delivery-notification-letter']);
+  const win=frame.contentWindow,doc=frame.contentDocument;
+  const sample=doc.createElement('iframe');doc.body.append(sample);sample.srcdoc='<html><head><style media="print">@page{size:A4 landscape;margin:10mm 15mm}body{margin:0;color:rgb(12,34,56)}</style><style media="screen">body{color:red}</style><style>@media print{p{font-size:23px}}@media screen{p{font-size:9px}}</style></head><body><p>Print style test</p></body></html>';
+  await wait(()=>sample.contentDocument?.URL==='about:srcdoc'&&sample.contentDocument.readyState==='complete');
+  const settings=win.activateLetterPrintStyles(sample.contentDocument),css=sample.contentWindow.getComputedStyle(sample.contentDocument.querySelector('p'));
+  assert(Math.abs(settings.width-1122.52)<.1&&Math.abs(settings.contentWidth-(1122.52-30*96/25.4))<.3,'A4 landscape and millimeter margins');
+  assert(css.fontSize==='23px'&&css.color==='rgb(12, 34, 56)','Print media applies and screen media stays inactive');
+  const select=doc.querySelector('[name=letterType]');select.value='document-delivery-notification-letter';select.dispatchEvent(new win.Event('change',{bubbles:true}));
+  await wait(()=>!doc.querySelector('[data-email-editor-step="document-delivery-notification-letter"]').hidden);doc.querySelector('#submit-button').click();
+  await wait(()=>doc.querySelector('.letter-document-frame')?.dataset.previewReady==='true');
+  const preview=doc.querySelector('.letter-document-frame');
+  assert(doc.querySelector('#rendered-preview').classList.contains('is-email-preview'),'Document Delivery keeps email preview mode');
+  assert(preview.contentDocument.body.textContent.includes('Your request'),'Document Delivery message renders');
+  doc.querySelector('#reset-button').click();await wait(()=>!doc.querySelector('.letter-document-frame'));
+  assert(!doc.querySelector('.letter-document-frame'),'Reset removes the preview');
+  output.textContent=JSON.stringify({passed:true,checks},null,2);
+ }catch(error){output.textContent=JSON.stringify({passed:false,error:error.message,checks},null,2);}
+})();
+</script>

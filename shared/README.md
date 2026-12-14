@@ -174,3 +174,10 @@ This Alma Letter XSL was edited using the Alma Letter Rich Text Editor developed
 ```
 
 The same code is displayed, copied, and downloaded. The comment stays out of rendered letters. Already credited uploads are recognized, including comments reformatted across lines, so repeated exports do not duplicate it. Stored default XSL and uploaded source files are not modified on disk.
+
+
+### Letter preview layout
+
+The app renders the transformed letter in an isolated, script-free iframe. It retains the letter's embedded CSS, fonts, table attributes, and image sizing, and activates print media rules for the on-screen preview. The paper frame reads the active @page size and margins; letters without print rules use the email preview width. Letter CSS cannot change the editor interface. CID images and shared Alma include templates still use preview stand-ins because those resources are supplied by Alma. Long content is displayed continuously; printer pagination, printer scaling, and multi-page margin variants are not simulated.
+
+The local print-layout regression harness is tests/print-preview-server.cjs, with native XSLT reference JSON, XML case JSON, source XSL, and an output report path as its four arguments. It serves tests/print-preview-fixture.html at http://127.0.0.1:8002/. Reference files stay outside the repository. The browser page compares rendered geometry and formatting using identical image stand-ins.
