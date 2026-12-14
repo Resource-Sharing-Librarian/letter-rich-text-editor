@@ -1920,7 +1920,7 @@
             if (!paragraph) { paragraph = document.createElement('p'); paragraph.dataset.emailLayoutParagraph = 'true'; element.insertBefore(paragraph,child); }
             paragraph.append(child);
           }
-          if (!element.childNodes.length) { const p = document.createElement('p'); p.append(document.createElement('br')); element.append(p); }
+          if (!element.childNodes.length) { const p = document.createElement('p'); p.dataset.emailEmptyCellPlaceholder='true';p.append(document.createElement('br')); element.append(p); }
         }
         fragment.append(element);
       }
@@ -1931,6 +1931,7 @@
       return Array.from(parent.childNodes).flatMap(node => {
         if (node.nodeType === 3) return splitAlmaLabels(node.nodeValue);
         if (node.nodeType !== 1) return [];
+        if(node.dataset.emailEmptyCellPlaceholder && !node.style.cssText && node.childNodes.length===1 && node.firstChild.nodeName==='BR' && node.parentElement?.querySelectorAll(':scope > p').length===1)return [];
         if (node.dataset.emailLayoutParagraph && !node.style.cssText && node.parentElement?.querySelectorAll(':scope > p').length === 1) return readNodes(node, allowTokens);
         if(node.dataset.emailTool){try{return allowTokens?[JSON.parse(node.dataset.emailTool)]:[];}catch(_){return [];}}
         if (['choose','when','otherwise'].includes(node.dataset.emailBranch) || node.hasAttribute('data-email-block') || node.hasAttribute('data-email-helper') || node.hasAttribute('data-email-condition') || node.hasAttribute('data-email-repeat') || node.hasAttribute('data-email-repeat-expression') || sourceFragments.get(node.dataset.emailSection)?.kind === 'section') {
