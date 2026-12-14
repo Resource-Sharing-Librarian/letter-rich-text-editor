@@ -48,6 +48,10 @@ function run(){
  assert.throws(()=>editor.renderEmailBody(JSON.stringify([{helper:{name:'same',mode:'value',value:{text:'first'}}},{helper:{name:'same',mode:'value',value:{text:'second'}}}]),{}),/different name/);
  assert.throws(()=>editor.renderEmailBody(JSON.stringify([{helper:{name:'missing',mode:'value',value:{field:''}}}]),{}),/Choose a variable/);
  assert.throws(()=>editor.renderEmailBody(JSON.stringify([{repeat:'title',repeatBase:'items',children:[]}]),{}),/field inside/);
+ assert.throws(()=>editor.renderEmailBody(JSON.stringify([{block:{name:'bad:name',parameters:[]},children:[]}]),{}),/valid block name/);
+ assert.throws(()=>editor.renderEmailBody(JSON.stringify([{block:{name:'valid',parameters:[{name:'x'},{name:'x'}]},children:[]}]),{}),/different name/);
+ assert.throws(()=>editor.renderEmailBody(JSON.stringify([{computed:{value:{field:''}}}]),{}),/Choose a variable/);
+ assert.throws(()=>editor.renderEmailBody(JSON.stringify([{computed:{value:{call:'substring',args:[{text:'abc'},{number:1},{number:2},{number:3}]}}}]),{}),/Complete the value/);
  assert(cases.find(item=>item.name==='quoted and angle-bracket value').code.includes('&lt;fine&gt;'),'Comparison text is escaped for XML');
  console.log('Condition checks passed (27 rule/repeat cases, draft validation, numeric validation, and XML escaping).');
 }

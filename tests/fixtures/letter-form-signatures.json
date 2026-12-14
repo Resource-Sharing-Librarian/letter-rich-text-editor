@@ -291,6 +291,46 @@
             {
               "tag": "button",
               "attributes": {
+                "data-email-add-condition": "computed",
+                "type": "button"
+              },
+              "text": "Insert calculated value"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "data-email-add-condition": "image",
+                "type": "button"
+              },
+              "text": "Insert dynamic image / barcode"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "data-email-add-condition": "block",
+                "type": "button"
+              },
+              "text": "Define reusable block"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "data-email-add-condition": "call",
+                "type": "button"
+              },
+              "text": "Insert reusable block"
+            },
+            {
+              "tag": "button",
+              "attributes": {
+                "data-email-add-condition": "spacer",
+                "type": "button"
+              },
+              "text": "Insert blank line"
+            },
+            {
+              "tag": "button",
+              "attributes": {
                 "data-email-add-condition": "choose",
                 "type": "button"
               },
@@ -879,7 +919,7 @@
               "text": ""
             }
           ],
-          "markupHash": "395d6805f21c2372506a3cfd017260d5cd708803779582306e737e1be3719cc6"
+          "markupHash": "c8c9000d324056bc8bdc62e01a974378e925a4fc2858aadacd2382224cc55766"
         }
       ],
       "previewButtons": [

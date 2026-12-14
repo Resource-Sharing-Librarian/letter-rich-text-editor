@@ -326,6 +326,16 @@
       tokenLabels[key] = metadataTokens[key].label;
       return key;
     }
+    const asValue=expression=>parseBubbleComparison('boolean('+expression+')',sourceField)?.comparison.left;
+    function originalTool(node,model){
+      const key='tool-'+sourceFragments.size;sourceFragments.set(key,{kind:'editable-tool-original',model,markup:new XMLSerializer().serializeToString(node),signature:toolSignature(model)});return {...model,originalTool:key};
+    }
+    function imageValue(src){
+      const args=[];let index=0;for(const match of src.matchAll(/\{([^{}]+)\}/g)){
+        if(match.index>index)args.push({text:src.slice(index,match.index)});const value=asValue(match[1]);if(!value)return null;args.push(value);index=match.index+match[0].length;
+      }
+      if(index<src.length)args.push({text:src.slice(index)});return args.length===1?args[0]:args.length?{call:'concat',args}:{text:src};
+    }
     function ruleBinding(name,context) {
       for(let anchor=context;anchor?.parentNode;anchor=anchor.parentNode){
         for(let sibling=anchor.previousSibling;sibling;sibling=sibling.previousSibling)
@@ -394,13 +404,33 @@
         if (generated) return [generated];
         if (node.namespaceURI === xslNamespace) {
           if (node.localName === 'text') return splitAlmaLabels(node.textContent);
+          if (node.localName === 'param') return [];
           if (node.localName === 'value-of') {
             const literal = (node.getAttribute('select') || '').trim().match(/^(?:'([^']*)'|"([^"]*)")$/);
             if (literal) return splitAlmaLabels(literal[1] ?? literal[2]);
+            const value=asValue(node.getAttribute('select') || '');if(value && !value.field)return [originalTool(node,{computed:{value}})];
           }
           if (['if','choose','when','otherwise','for-each'].includes(node.localName)) return [section(node, inheritedBorder, inheritedPadding)];
           if (node.localName === 'call-template' && ['head','header','letterHeader','lastFooter','footer','letterFooter','generalStyle','bodyStyleCss'].includes(node.getAttribute('name'))) return body.localName==='template' ? [preserve(node)] : [];
+          if(node.localName==='call-template'){
+            const args=Array.from(node.children).filter(child=>child.localName==='with-param').map(child=>({name:child.getAttribute('name'),value:asValue(child.getAttribute('select') || '') || (!child.children.length?{text:child.textContent}:null)}));
+            if(args.every(arg=>arg.value))return [originalTool(node,{blockCall:{name:node.getAttribute('name'),args}})];
+          }
+          if(node.localName==='variable'){
+            const select=node.getAttribute('select'),name=node.getAttribute('name');
+            let value=select?asValue(select):null;
+            if(select && !value){const predicate=parseSourceRule(select,0,node);if(predicate && !JSON.stringify(predicate).includes('"expression"'))value={predicate};}
+            if(!select || value)return [originalTool(node,{helper:{name,mode:select?'value':'content',value:value || {text:''}},children:select?[]:convert(node,inheritedBorder,inheritedPadding)})];
+          }
           return [preserve(node)];
+        }
+        if(node.localName==='img'){
+          if(Array.from(node.children).some(child=>child.namespaceURI!==xslNamespace || child.localName!=='attribute' || child.getAttribute('name')!=='src'))return [preserve(node)];
+          const srcAttribute=Array.from(node.children).find(child=>child.namespaceURI===xslNamespace && child.localName==='attribute' && child.getAttribute('name')==='src');
+          const value=srcAttribute?(srcAttribute.children.length===1 && srcAttribute.firstElementChild.localName==='value-of'?asValue(srcAttribute.firstElementChild.getAttribute('select')):null):imageValue(node.getAttribute('src') || '');
+          const attributes=Object.fromEntries(Array.from(node.attributes).filter(attr=>['alt','class','style','width','height'].includes(attr.name)).map(attr=>[attr.name,attr.value]));
+          const attributeValues={};for(const [name,text] of Object.entries(attributes))if(text.includes('{'))attributeValues[name]=imageValue(text);
+          if(value && Object.values(attributeValues).every(Boolean))return [originalTool(node,{dynamicImage:{value,attributes,...(Object.keys(attributeValues).length?{attributeValues}:{})}})];
         }
         const tag = ({b:'strong',i:'em',font:'span',center:'div'})[node.localName] || node.localName;
         if (!allowedTags.has(tag)) return [preserve(node)];
@@ -417,7 +447,14 @@
         return [imported];
       });
     }
-    return JSON.stringify(convert(body));
+    const imported=convert(body);
+    for(const template of Array.from(xml.documentElement.children).filter(node=>node.namespaceURI===xslNamespace && node.localName==='template' && node.hasAttribute('name'))){
+      const parameters=Array.from(template.children).filter(node=>node.namespaceURI===xslNamespace && node.localName==='param').map(node=>({name:node.getAttribute('name'),...(node.hasAttribute('select')?{defaultValue:asValue(node.getAttribute('select')) || {text:''}}:{})}));
+      parameters.forEach(parameter=>sourceField('$'+parameter.name));
+      const model=originalTool(template,{block:{name:template.getAttribute('name'),parameters},children:convert(template)});
+      sourceFragments.set('block-definition:'+template.getAttribute('name'),{kind:'block-definition',model});
+    }
+    return JSON.stringify(imported);
   }
 
   async function prepareEditorAssets({loadText, templateFile = defaultTemplateFile, sampleFile}) {
@@ -461,7 +498,7 @@
     if (!nextXsl && !preserveBody) { sourceFragments.clear(); originalAssets.fragments.forEach((value,key) => sourceFragments.set(key,value)); }
     const ruleFields={};
     function retainRuleFields(tree) {if(!tree || typeof tree!=='object')return;if(tree.field && metadataTokens[tree.field])ruleFields[tree.field]=metadataTokens[tree.field];for(const value of Object.values(tree))if(Array.isArray(value))value.forEach(retainRuleFields);else if(value && typeof value==='object')retainRuleFields(value);}
-    for(const fragment of sourceFragments.values()){retainRuleFields(fragment.editableCondition);if(fragment.repeatField)ruleFields[fragment.repeatField]=metadataTokens[fragment.repeatField];}
+    for(const fragment of sourceFragments.values()){retainRuleFields(fragment.editableCondition);retainRuleFields(fragment.model);if(fragment.repeatField)ruleFields[fragment.repeatField]=metadataTokens[fragment.repeatField];}
     // Commit both documents together only after both have been validated.
     sessionXsl = nextXsl;
     usingAlmaDefault=false;
@@ -545,6 +582,7 @@
   }
 
   const valueFunctions = {
+    substring:{label:'Part of text',arity:2,more:true,max:3},position:{label:'Current item number',arity:0},last:{label:'Total items in repeat',arity:0},
     'normalize-space':{label:'Trim spaces',arity:1},concat:{label:'Join text',arity:2,more:true},
     'substring-before':{label:'Text before',arity:2},'substring-after':{label:'Text after',arity:2},
     'string-length':{label:'Text length',arity:1},count:{label:'Number of items',arity:1},
@@ -564,7 +602,7 @@
       if(/^'[^']*'$|^"[^"]*"$/.test(text))return {text:text.slice(1,-1)};
       if(/^-?\d+(?:\.\d+)?$/.test(text))return {number:text};
       const call=text.match(/^([\w-]+)\(([\s\S]*)\)$/);
-      if(call && valueFunctions[call[1]]){const args=splitArguments(call[2]).map(part=>operand(part,depth+1));return args.every(Boolean)?{call:call[1],args}:null;}
+      if(call && valueFunctions[call[1]]){const args=(call[2].trim()?splitArguments(call[2]):[]).map(part=>operand(part,depth+1));return args.every(Boolean)?{call:call[1],args}:null;}
       if(/^\$[\w.-]+$/.test(text)){const binding=resolveBinding(text.slice(1));if(binding && /^'[^']*'$|^"[^"]*"$/.test(binding.trim()))return {text:binding.trim().slice(1,-1)};}
       const key=registerField(text);return key?{field:key}:null;
     }
@@ -587,9 +625,16 @@
     if(Object.hasOwn(value,'field'))return scopedFieldPath(value.field,value.base);
     if(Object.hasOwn(value,'text'))return xpathText(value.text);
     if(Object.hasOwn(value,'number')){if(!String(value.number).trim() || !Number.isFinite(Number(value.number)))throw new Error('Enter a number in this bubble.');return String(Number(value.number));}
-    const fn=valueFunctions[value.call];if(!fn || !Array.isArray(value.args) || value.args.length<fn.arity || (!fn.more && value.args.length!==fn.arity))throw new Error('Complete the value bubbles.');
+    if(value.predicate)return compileConditionTree(value.predicate);
+    const fn=valueFunctions[value.call];if(!fn || !Array.isArray(value.args) || value.args.length<fn.arity || (fn.max && value.args.length>fn.max) || (!fn.more && value.args.length!==fn.arity))throw new Error('Complete the value bubbles.');
     return value.call+'('+value.args.map(arg=>compileBubbleValue(arg,depth+1)).join(', ')+')';
   }
+  function toolSignature(node){const copy={...node};delete copy.originalTool;return JSON.stringify(copy);}
+  function blockDefinitions(nodes=[]){
+    const definitions=new Map();for(const fragment of sourceFragments.values())if(fragment.kind==='block-definition')definitions.set(fragment.model.block.name,fragment.model);
+    function visit(list){for(const node of list){if(node.block && node.block.name)definitions.set(node.block.name,node);visit(node.children || []);}}visit(nodes);return definitions;
+  }
+  function validName(name,description){if(!/^[A-Za-z_][\w.-]*$/.test(name || ''))throw new Error('Enter a valid '+description+' name. Start with a letter or underscore.');return name;}
   function scopedFieldPath(key,baseKey){
     if(!metadataTokens[key])throw new Error('Choose a variable for this bubble.');
     const path=fieldPath(metadataTokens[key]);if(!baseKey)return path;
@@ -607,6 +652,15 @@
     for(const [key,field] of Object.entries(metadataTokens))if(field.userHelper){delete metadataTokens[key];delete tokenLabels[key];}
     function visit(list){for(const node of list){
       const helper=node.helper;
+      if(node.block)for(const parameter of node.block.parameters || []){
+        if(!/^[A-Za-z_][\w.-]*$/.test(parameter.name || ''))continue;
+        const key='parameter-'+node.block.name+'-'+parameter.name,path='$'+parameter.name;
+        metadataTokens[key]={label:'Parameter: '+parameter.name,paths:[path],userHelper:true};
+        const base=metadataTokens[parameter.sampleField]?.paths[0];
+        if(base)for(const field of Object.values({...metadataTokens}))if(!field.userHelper && field.paths[0].startsWith(base+'/')){
+          const suffix=field.paths[0].slice(base.length+1);metadataTokens[key+':'+suffix]={label:parameter.name+': '+field.label,paths:[path+'/'+suffix],userHelper:true};
+        }
+      }
       if(helper && /^[A-Za-z_][\w.-]*$/.test(helper.name || '')){
         const key='helper-'+helper.name,path='$'+helper.name;
         metadataTokens[key]={label:'Helper: '+helper.name,paths:[path],userHelper:true};
@@ -719,6 +773,8 @@
     return source.rule;
   }
   function sectionSource(node) {
+    if(node.computed || node.dynamicImage || node.blockCall)return {kind:'section',sectionTag:'tool',label:node.computed?'Calculated value':node.dynamicImage?'Image / barcode':'Use reusable block',summary:'Edit the value bubbles below.',markup:'',rule:'',opening:'',closing:''};
+    if(node.block)return {kind:'section',sectionTag:'template',label:'Reusable block: '+(node.block.name || 'Name'),summary:'Define reusable content here, then insert it by name. It does not print until called.',markup:'',rule:'',opening:'',closing:''};
     if(node.helper){
       const helper=node.helper,name=helper.name || '';
       let select='';if(helper.mode!=='content'){try{select=compileBubbleValue(helper.value);}catch(_){/* Keep incomplete helper values editable. */}}
@@ -738,7 +794,7 @@
   }
   function conditionTools() {
     return '<h3 class="email-tools-heading">Insert condition</h3><p>Insert a blank section, then fill in its bubbles in the document.</p>'
-      + '<div class="email-condition-controls"><button type="button" data-email-add-condition="if">Insert IF condition</button><button type="button" data-email-add-condition="visual">Insert complex condition</button><button type="button" data-email-add-condition="helper">Define helper value</button><button type="button" data-email-add-condition="choose">Insert Choose / Otherwise</button><button type="button" data-email-add-condition="repeat">Insert Repeat / For Each</button><button type="button" data-email-add-condition="xpath">Insert XPath condition</button></div>';
+      + '<div class="email-condition-controls"><button type="button" data-email-add-condition="if">Insert IF condition</button><button type="button" data-email-add-condition="visual">Insert complex condition</button><button type="button" data-email-add-condition="helper">Define helper value</button><button type="button" data-email-add-condition="computed">Insert calculated value</button><button type="button" data-email-add-condition="image">Insert dynamic image / barcode</button><button type="button" data-email-add-condition="block">Define reusable block</button><button type="button" data-email-add-condition="call">Insert reusable block</button><button type="button" data-email-add-condition="spacer">Insert blank line</button><button type="button" data-email-add-condition="choose">Insert Choose / Otherwise</button><button type="button" data-email-add-condition="repeat">Insert Repeat / For Each</button><button type="button" data-email-add-condition="xpath">Insert XPath condition</button></div>';
   }
 
   function metadataTools() {
@@ -776,6 +832,12 @@
     if (xml.querySelector('parsererror') || !body) throw new Error('No editable message area was found in this letter XSL.');
     const content = new DOMParser().parseFromString('<content xmlns:xsl="' + xslNamespace + '">' + renderEmailBody(state.emailBody, state) + '</content>', 'application/xml');
     if (content.querySelector('parsererror')) throw new Error('The edited message could not be compiled.');
+    const blockNames=new Set();
+    for(const definition of Array.from(content.getElementsByTagNameNS(xslNamespace,'template'))){
+      const name=definition.getAttribute('name');validName(name,'block');if(blockNames.has(name))throw new Error('Use a different name for each reusable block.');blockNames.add(name);
+      const previous=Array.from(xml.documentElement.children).find(node=>node.namespaceURI===xslNamespace && node.localName==='template' && node.getAttribute('name')===name);
+      const replacement=xml.importNode(definition,true);if(previous)previous.replaceWith(replacement);else xml.documentElement.append(replacement);definition.remove();
+    }
     if (body.localName === 'template' && !content.getElementsByTagName('html').length) {
       // Clearing a multi-mode letter starts one new message while retaining
       // its shared header/footer and the named templates outside this root.
@@ -889,8 +951,9 @@
   }
 
   function hasBodyContent(nodes, depth = 0) {
-    return depth < 40 && nodes.some(node => node && (
+    return depth < 40 && nodes.some(node => node && !node.block && !node.helper && (
       (typeof node.text === 'string' && node.text.trim())
+      || node.computed || node.dynamicImage || node.blockCall
       || Object.hasOwn(tokenLabels, node.token)
       || isAlmaLabel(node.label)
       || sourceFragments.has(node.source)
@@ -941,6 +1004,12 @@
     }
     function renderNode(node, depth) {
       if (!node || typeof node !== 'object') return '';
+      const originalTool=sourceFragments.get(node.originalTool);
+      if(originalTool?.signature===toolSignature(node))return originalTool.markup;
+      if(node.computed)return '<xsl:value-of select="'+escapeAttribute(compileBubbleValue(node.computed.value))+'"/>';
+      if(node.dynamicImage){const image=node.dynamicImage,allowed=['alt','class','style','width','height'];return '<img'+Object.entries(image.attributes || {}).filter(([name])=>allowed.includes(name)&&!image.attributeValues?.[name]).map(([name,value])=>' '+name+'="'+attribute(String(value))+'"').join('')+'>'+Object.entries({src:image.value,...image.attributeValues}).filter(([name])=>name==='src'||allowed.includes(name)).map(([name,value])=>'<xsl:attribute name="'+name+'"><xsl:value-of select="'+escapeAttribute(compileBubbleValue(value))+'"/></xsl:attribute>').join('')+'</img>';}
+      if(node.blockCall){const call=node.blockCall;validName(call.name,'block');const names=new Set();return '<xsl:call-template name="'+escapeAttribute(call.name)+'">'+(call.args || []).map(arg=>{validName(arg.name,'parameter');if(names.has(arg.name))throw new Error('Use a different name for each parameter.');names.add(arg.name);return '<xsl:with-param name="'+escapeAttribute(arg.name)+'" select="'+escapeAttribute(compileBubbleValue(arg.value))+'"/>';}).join('')+'</xsl:call-template>';}
+      if(node.block){validName(node.block.name,'block');const names=new Set();return '<xsl:template name="'+escapeAttribute(node.block.name)+'">'+(node.block.parameters || []).map(parameter=>{validName(parameter.name,'parameter');if(names.has(parameter.name))throw new Error('Use a different name for each parameter.');names.add(parameter.name);return '<xsl:param name="'+escapeAttribute(parameter.name)+'"'+(parameter.defaultValue?' select="'+escapeAttribute(compileBubbleValue(parameter.defaultValue))+'"':'')+'/>';}).join('')+renderNodes(node.children || [],depth+1)+'</xsl:template>';}
       if(node.helper && node.helper.mode!=='content')return '<xsl:variable name="'+escapeAttribute(node.helper.name)+'" select="'+escapeAttribute(compileBubbleValue(node.helper.value))+'"/>';
       if (node.condition) compileConditionTree(node.condition);
       if (node.repeatExpression !== undefined) validateXPath(node.repeatExpression,'collection');
@@ -1358,12 +1427,12 @@
 
     function makeValueControls(value,onUpdate,onRebuild,depth=0){
       const wrapper=document.createElement('span');wrapper.className='email-value-bubbles';
-      const kind=Object.hasOwn(value,'field')?'field':Object.hasOwn(value,'text')?'text':Object.hasOwn(value,'number')?'number':value.call;
+      const kind=Object.hasOwn(value,'field')?'field':Object.hasOwn(value,'text')?'text':Object.hasOwn(value,'number')?'number':value.predicate?'predicate':value.call;
       const mode=document.createElement('select');mode.dataset.emailValueKind='';mode.setAttribute('aria-label','Value type');mode.className='email-condition-bubble email-value-kind';
-      for(const [key,label] of [['field','Variable'],['text','Text'],['number','Number'],...Object.entries(valueFunctions).filter(([key])=>depth<24 || key===kind).map(([key,fn])=>[key,fn.label])]){const option=document.createElement('option');option.value=key;option.textContent=label;mode.append(option);}mode.value=kind;wrapper.append(mode);
+      for(const [key,label] of [['field','Variable'],['text','Text'],['number','Number'],['predicate','True/false rules'],...Object.entries(valueFunctions).filter(([key])=>depth<24 || key===kind).map(([key,fn])=>[key,fn.label])]){const option=document.createElement('option');option.value=key;option.textContent=label;mode.append(option);}mode.value=kind;wrapper.append(mode);
       mode.addEventListener('change',event=>{
         event.stopPropagation();const old=JSON.parse(JSON.stringify(value));Object.keys(value).forEach(key=>delete value[key]);
-        Object.assign(value,mode.value==='field'?{field:''}:mode.value==='text'?{text:''}:mode.value==='number'?{number:''}:{call:mode.value,args:Array.from({length:valueFunctions[mode.value].arity},(_,index)=>index?{text:''}:old)});onRebuild();
+        Object.assign(value,mode.value==='field'?{field:''}:mode.value==='text'?{text:''}:mode.value==='number'?{number:''}:mode.value==='predicate'?{predicate:{comparison:{left:old,operator:'true',right:{text:''}}}}:{call:mode.value,args:Array.from({length:valueFunctions[mode.value].arity},(_,index)=>index?{text:''}:old)});onRebuild();
       });
       if(kind==='field'){
         const select=document.createElement('select');select.dataset.emailValueField='';select.className='email-condition-bubble email-value-field';select.setAttribute('aria-label','Value variable');select.innerHTML=conditionVariableOptions();select.value=value.field;
@@ -1373,11 +1442,13 @@
       }else if(kind==='text' || kind==='number'){
         const input=document.createElement(kind==='text' && String(value.text).length>80?'textarea':'input');if(input.tagName==='INPUT')input.type='text';input.dataset.emailValueLiteral=kind;input.className='email-condition-bubble email-value-literal';input.setAttribute('aria-label',kind==='text'?'Text value':'Number value');input.value=value[kind];input.placeholder=kind==='text'?'Enter text':'Enter number';if(kind==='number')input.inputMode='decimal';
         input.addEventListener('input',event=>{event.stopPropagation();value[kind]=input.value;onUpdate();});wrapper.append(input);
+      }else if(kind==='predicate'){
+        wrapper.append(makeSection({condition:value.predicate,children:[]},false,next=>{value.predicate=next;onUpdate();}));
       }else{
         value.args.forEach((arg,index)=>{if(index){const separator=document.createElement('span');separator.textContent=kind==='concat'?'+':'using';separator.setAttribute('aria-hidden','true');wrapper.append(separator);}wrapper.append(makeValueControls(arg,onUpdate,onRebuild,depth+1));
-          if(valueFunctions[kind].more && value.args.length>2){const remove=document.createElement('button');remove.type='button';remove.textContent='×';remove.title='Remove text part';remove.setAttribute('aria-label','Remove text part');remove.addEventListener('click',()=>{value.args.splice(index,1);onRebuild();});wrapper.append(remove);}
+          if(valueFunctions[kind].more && value.args.length>valueFunctions[kind].arity && (kind==='concat' || index>=valueFunctions[kind].arity)){const remove=document.createElement('button');remove.type='button';remove.textContent='×';remove.title='Remove value part';remove.setAttribute('aria-label','Remove text part');remove.addEventListener('click',()=>{value.args.splice(index,1);onRebuild();});wrapper.append(remove);}
         });
-        if(valueFunctions[kind].more){const add=document.createElement('button');add.type='button';add.textContent='+ Text part';add.dataset.emailAddValuePart='';add.addEventListener('click',()=>{value.args.push({text:''});onRebuild();});wrapper.append(add);}
+        if(valueFunctions[kind].more && (!valueFunctions[kind].max || value.args.length<valueFunctions[kind].max)){const add=document.createElement('button');add.type='button';add.textContent=kind==='substring'?'+ Length':'+ Text part';add.dataset.emailAddValuePart='';add.addEventListener('click',()=>{value.args.push(kind==='substring'?{number:''}:{text:''});onRebuild();});wrapper.append(add);}
       }
       return wrapper;
     }
@@ -1393,6 +1464,9 @@
       if (node.repeatExpression !== undefined) section.dataset.emailRepeatExpression = node.repeatExpression;
       if (node.repeatBase) section.dataset.emailRepeatBase=node.repeatBase;
       if (node.helper) section.dataset.emailHelper=JSON.stringify(node.helper);
+      if(node.originalTool)section.dataset.emailOriginalTool=node.originalTool;
+      if(node.block)section.dataset.emailBlock=JSON.stringify(node.block);
+      if(node.computed || node.dynamicImage || node.blockCall){const tool={...node};delete tool.children;section.dataset.emailTool=JSON.stringify(tool);}
       if (node.condition) section.dataset.emailCondition = JSON.stringify(node.condition);
       else if (node.section) section.dataset.emailSection = node.section;
       section.contentEditable = 'false';
@@ -1422,6 +1496,7 @@
         body.setAttribute('aria-label','Message content: ' + source.label.replace(/^Condition: /,''));
       }
       body.append(makeNodes(node.children || [], layoutMode));
+      if(onEdit){section.classList.add('email-value-predicate');body.hidden=true;}
       if(node.helper){
         const helper=JSON.parse(JSON.stringify(node.helper));
         heading.classList.add('email-condition-heading-editable');
@@ -1440,6 +1515,58 @@
         values.append(makeValueControls(helper.value,update,rebuild));values.hidden=helper.mode==='content';body.hidden=helper.mode!=='content';
         controls.append(nameLabel,mode,values,error);heading.append(controls);
         summary.textContent='Define this before the rules that use it. For conditional content, insert IF or Choose sections in its message area.';
+      }
+      if(node.computed || node.dynamicImage || node.blockCall || node.block){
+        const model=JSON.parse(JSON.stringify(node));const controls=document.createElement('div');controls.className='email-helper-controls';
+        const error=document.createElement('span');error.className='email-condition-edit-error';error.setAttribute('role','alert');
+        function commit(){
+          if(model.block)section.dataset.emailBlock=JSON.stringify(model.block);else{const tool={...model};delete tool.children;section.dataset.emailTool=JSON.stringify(tool);}
+          error.textContent='';sync();
+        }
+        function textControl(label,value,change,attribute){
+          const wrapper=document.createElement('label');wrapper.textContent=label;const input=document.createElement('input');input.type='text';input.value=value || '';if(attribute)input.setAttribute(attribute,'');input.addEventListener('input',event=>{event.stopPropagation();change(input.value);commit();});wrapper.append(input);return wrapper;
+        }
+        function rebuild(){draw();commit();}
+        function valueControl(value){return makeValueControls(value,commit,rebuild);}
+        function draw(){
+          controls.replaceChildren();
+          if(model.computed)controls.append(valueControl(model.computed.value));
+          if(model.dynamicImage){
+            model.dynamicImage.attributes ||= {};
+            controls.append(valueControl(model.dynamicImage.value));
+            const label=document.createElement('label'),compute=document.createElement('input');compute.type='checkbox';compute.dataset.emailComputeAlt='';compute.checked=Boolean(model.dynamicImage.attributeValues?.alt);label.append(compute,document.createTextNode('Build alternative text with value bubbles'));compute.addEventListener('change',()=>{model.dynamicImage.attributeValues ||= {};if(compute.checked)model.dynamicImage.attributeValues.alt={text:model.dynamicImage.attributes.alt || ''};else{delete model.dynamicImage.attributeValues.alt;model.dynamicImage.attributes.alt='';}rebuild();});controls.append(label);
+            if(model.dynamicImage.attributeValues?.alt)controls.append(valueControl(model.dynamicImage.attributeValues.alt));else controls.append(textControl('Alternative text',model.dynamicImage.attributes.alt,value=>model.dynamicImage.attributes.alt=value,'data-email-image-alt'));
+            for(const name of ['width','height'])controls.append(textControl(name==='width'?'Width (optional)':'Height (optional)',model.dynamicImage.attributes[name],value=>{if(value)model.dynamicImage.attributes[name]=value;else delete model.dynamicImage.attributes[name];},'data-email-image-'+name));
+          }
+          if(model.block){
+            controls.append(textControl('Block name',model.block.name,value=>model.block.name=value,'data-email-block-name'));
+            for(const [index,parameter] of (model.block.parameters || []).entries()){
+              const row=document.createElement('div');row.className='email-block-parameter';row.dataset.emailBlockParameter='';
+              row.append(textControl('Parameter name',parameter.name,value=>parameter.name=value,'data-email-parameter-name'));
+              const sample=document.createElement('select');sample.setAttribute('aria-label','Parameter sample XML field');sample.dataset.emailParameterSample='';sample.innerHTML='<option value="">No XML collection sample</option>'+Object.entries(metadataTokens).filter(([,field])=>!field.paths[0].startsWith('$')).map(([key,field])=>'<option value="'+escapeAttribute(key)+'">'+escapeText(field.label+' — '+field.paths[0])+'</option>').join('');sample.value=parameter.sampleField || '';sample.addEventListener('change',()=>{parameter.sampleField=sample.value;commit();});row.append(sample);
+              const useDefault=document.createElement('label');const checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.checked=Boolean(parameter.defaultValue);checkbox.dataset.emailParameterDefault='';checkbox.addEventListener('change',()=>{if(checkbox.checked)parameter.defaultValue={text:''};else delete parameter.defaultValue;rebuild();});useDefault.append(checkbox,document.createTextNode('Default value'));row.append(useDefault);
+              if(parameter.defaultValue)row.append(valueControl(parameter.defaultValue));
+              const removeParameter=document.createElement('button');removeParameter.type='button';removeParameter.textContent='Remove parameter';removeParameter.addEventListener('click',()=>{model.block.parameters.splice(index,1);rebuild();});row.append(removeParameter);controls.append(row);
+            }
+            const add=document.createElement('button');add.type='button';add.textContent='Add parameter';add.dataset.emailAddParameter='';add.addEventListener('click',()=>{model.block.parameters ||= [];model.block.parameters.push({name:''});rebuild();});controls.append(add);
+          }
+          if(model.blockCall){
+            const definitions=blockDefinitions(readNodes(editor)),select=document.createElement('select');select.dataset.emailBlockSelect='';select.setAttribute('aria-label','Reusable block');select.innerHTML='<option value="">Choose reusable block</option>'+Array.from(definitions.keys()).map(name=>'<option value="'+escapeAttribute(name)+'">'+escapeText(name)+'</option>').join('');select.value=model.blockCall.name;
+            select.addEventListener('change',()=>{model.blockCall.name=select.value;model.blockCall.args=(blockDefinitions(readNodes(editor)).get(select.value)?.block.parameters || []).map(parameter=>({name:parameter.name,value:JSON.parse(JSON.stringify(parameter.defaultValue || {text:''}))}));rebuild();});controls.append(select);
+            for(const [index,arg] of (model.blockCall.args || []).entries()){
+              const row=document.createElement('div');row.className='email-block-parameter';row.dataset.emailBlockArgument='';row.append(textControl('Parameter',arg.name,value=>arg.name=value,'data-email-argument-name'),valueControl(arg.value));
+              const removeArgument=document.createElement('button');removeArgument.type='button';removeArgument.textContent='Use default / omit parameter';removeArgument.addEventListener('click',()=>{model.blockCall.args.splice(index,1);rebuild();});row.append(removeArgument);controls.append(row);
+            }
+            const addArgument=document.createElement('button');addArgument.type='button';addArgument.textContent='Add parameter value';addArgument.dataset.emailAddArgument='';addArgument.addEventListener('click',()=>{model.blockCall.args ||= [];model.blockCall.args.push({name:'',value:{text:''}});rebuild();});controls.append(addArgument);
+            const edit=document.createElement('button');edit.type='button';edit.textContent='Edit block definition';edit.dataset.emailEditBlock='';edit.addEventListener('click',()=>{
+              const definition=blockDefinitions(readNodes(editor)).get(model.blockCall.name);if(!definition){error.textContent='Define this reusable block first.';return;}
+              const existing=Array.from(editor.querySelectorAll('[data-email-block]')).find(item=>JSON.parse(item.dataset.emailBlock).name===model.blockCall.name);
+              const target=existing || makeSection(JSON.parse(JSON.stringify(definition)),false);if(!existing)editor.prepend(target);sync();target.scrollIntoView({block:'center'});target.querySelector('[data-email-block-name]').focus();
+            });controls.append(edit);
+          }
+          controls.append(error);
+        }
+        draw();heading.append(controls);if(!node.block)body.hidden=true;
       }
       const editableTree = node.condition || node.ruleCondition || source.editableCondition;
       const candidate = node.condition || (source.sectionTag === 'if' && !node.ruleCondition ? editableTree : null);
@@ -1511,12 +1638,12 @@
         function updateTree() {
           section.dataset[node.condition?'emailCondition':'emailRuleCondition']=JSON.stringify(tree);
           try {const test=compileConditionTree(tree);rule.querySelector('code').textContent=test;error.hidden=true;} catch(issue){error.textContent=issue.message;error.hidden=false;}
-          sync();
+          if(onEdit)onEdit(tree);else sync();
         }
         function rebuildTree() {
           section.dataset[node.condition?'emailCondition':'emailRuleCondition']=JSON.stringify(tree);
           const saved=readNodes({childNodes:[section]})[0];
-          const replacement=makeSection(saved,layoutMode);section.replaceWith(replacement);sync();
+          const replacement=makeSection(saved,layoutMode,onEdit);section.replaceWith(replacement);if(onEdit)onEdit(tree);else sync();
         }
         function replaceRule(item,next) {
           const copy=JSON.parse(JSON.stringify(next));
@@ -1632,7 +1759,7 @@
           if(current?.comparison || current?.join || current?.not)next=current;
           else {let test='';try{test=current?compileConditionTree(current):source.rule || '';}catch(_){}const parsed=parseBubbleTree(test,path=>Object.keys(metadataTokens).find(key=>metadataTokens[key].paths.includes(path)));if(parsed)next=parsed;else if(test){bubbles.textContent='Keep XPath: expression is not supported by bubbles';return;}}
           if(saved.section || saved.branch)saved.ruleCondition=next;else saved.condition=next;
-          const replacement=makeSection(saved,layoutMode);section.replaceWith(replacement);sync();
+          const replacement=makeSection(saved,layoutMode,onEdit);section.replaceWith(replacement);if(onEdit)onEdit(next);else sync();
         });actions.append(bubbles);
         const xpath=document.createElement('button');xpath.type='button';xpath.textContent='Use XPath';xpath.dataset.emailRuleXpath='';
         xpath.addEventListener('click',()=>{
@@ -1640,7 +1767,7 @@
           const current=saved.condition || saved.ruleCondition || source.editableCondition;
           let expression='';try{expression=current?compileConditionTree(current):source.rule || '';}catch(_){/* Start incomplete rules with a blank expression. */}
           if(saved.section || saved.branch)saved.ruleCondition={expression};else saved.condition={expression};
-          const replacement=makeSection(saved,layoutMode);section.replaceWith(replacement);sync();replacement.querySelector('[data-email-edit-xpath]').focus();
+          const replacement=makeSection(saved,layoutMode,onEdit);section.replaceWith(replacement);if(onEdit)onEdit({expression});else sync();replacement.querySelector('[data-email-edit-xpath]').focus();
         });actions.append(xpath);
         for (const [action,label] of [['and','Add AND rule'],['or','Add OR rule'],['not','Toggle NOT']]) {
           const button=document.createElement('button');button.type='button';button.textContent=label;button.dataset.emailAddRule=action;
@@ -1649,13 +1776,14 @@
             const current=saved.condition || saved.ruleCondition || source.editableCondition || {expression:source.rule || ''};
             const next=action==='not' ? (current.not || {not:current}) : {join:action,children:[current,{field:'',operator:'',value:''}]};
             if(saved.section || saved.branch)saved.ruleCondition=next;else saved.condition=next;
-            const replacement=makeSection(saved,layoutMode);section.replaceWith(replacement);sync();
+            const replacement=makeSection(saved,layoutMode,onEdit);section.replaceWith(replacement);if(onEdit)onEdit(next);else sync();
           });actions.append(button);
         }
       }
       const remove=document.createElement('button');remove.type='button';remove.className='email-remove-condition';remove.dataset.emailRemoveCondition='';
-      remove.textContent=source.sectionTag==='variable'?'Remove helper':source.sectionTag==='choose'?'Remove choice':source.sectionTag==='when'?'Remove IF branch':source.sectionTag==='otherwise'?'Remove OTHERWISE':source.sectionTag==='for-each'?'Remove repeat':'Remove condition';
+      remove.textContent=source.sectionTag==='tool'?'Remove item':source.sectionTag==='template'?'Remove block':source.sectionTag==='variable'?'Remove helper':source.sectionTag==='choose'?'Remove choice':source.sectionTag==='when'?'Remove IF branch':source.sectionTag==='otherwise'?'Remove OTHERWISE':source.sectionTag==='for-each'?'Remove repeat':'Remove condition';
       remove.setAttribute('aria-label',remove.textContent);remove.title=remove.textContent+' and its message. Undo restores it.';
+      if(onEdit)remove.hidden=true;
       remove.addEventListener('click',()=>{
         const parent=section.parentElement;
         const choice=parent.closest('.email-condition-section');
@@ -1804,7 +1932,8 @@
         if (node.nodeType === 3) return splitAlmaLabels(node.nodeValue);
         if (node.nodeType !== 1) return [];
         if (node.dataset.emailLayoutParagraph && !node.style.cssText && node.parentElement?.querySelectorAll(':scope > p').length === 1) return readNodes(node, allowTokens);
-        if (['choose','when','otherwise'].includes(node.dataset.emailBranch) || node.hasAttribute('data-email-helper') || node.hasAttribute('data-email-condition') || node.hasAttribute('data-email-repeat') || node.hasAttribute('data-email-repeat-expression') || sourceFragments.get(node.dataset.emailSection)?.kind === 'section') {
+        if(node.dataset.emailTool){try{return allowTokens?[JSON.parse(node.dataset.emailTool)]:[];}catch(_){return [];}}
+        if (['choose','when','otherwise'].includes(node.dataset.emailBranch) || node.hasAttribute('data-email-block') || node.hasAttribute('data-email-helper') || node.hasAttribute('data-email-condition') || node.hasAttribute('data-email-repeat') || node.hasAttribute('data-email-repeat-expression') || sourceFragments.get(node.dataset.emailSection)?.kind === 'section') {
           const body = Array.from(node.children).find(child=>child.hasAttribute('data-email-section-body'));
           let identity = node.dataset.emailBranch ? {branch:node.dataset.emailBranch} : {section:node.dataset.emailSection};
           if (node.hasAttribute('data-email-condition')) {
@@ -1817,6 +1946,8 @@
           if (node.hasAttribute('data-email-repeat-expression')) identity={repeatExpression:node.dataset.emailRepeatExpression};
           if (node.dataset.emailRepeatBase)identity.repeatBase=node.dataset.emailRepeatBase;
           if (node.dataset.emailHelper){try{identity={helper:JSON.parse(node.dataset.emailHelper)};}catch(_){return [];}}
+          if(node.dataset.emailBlock){try{identity={block:JSON.parse(node.dataset.emailBlock)};}catch(_){return [];}}
+          if(node.dataset.emailOriginalTool)identity.originalTool=node.dataset.emailOriginalTool;
           return allowTokens ? [{...identity,children:body ? readNodes(body,allowTokens) : []}] : body ? readNodes(body,false) : [];
         }
         if (node.hasAttribute('data-email-condition-chrome')) return [];
@@ -1942,6 +2073,8 @@
         for(const select of editor.querySelectorAll('[data-email-value-field], [data-email-edit-condition-field]')){const value=select.value;select.innerHTML=conditionVariableOptions();select.value=value;}
         group.querySelector('.email-metadata-tools').innerHTML=metadataTools();
       }
+      const definitions=blockDefinitions(nodes);
+      for(const select of editor.querySelectorAll('[data-email-block-select]')){const value=select.value;const markup='<option value="">Choose reusable block</option>'+Array.from(definitions.keys()).map(name=>'<option value="'+escapeAttribute(name)+'">'+escapeText(name)+'</option>').join('');if(select.innerHTML!==markup){select.innerHTML=markup;select.value=value;}}
       field.value = JSON.stringify([...(omittedRegions.header || omittedRegions.footer ? [{omitTemplateRegions:{...omittedRegions}}] : []),...nodes]);
       if (field.value !== history[historyIndex]?.value || activeAssets !== history[historyIndex]?.assets) {
         history = history.slice(0, historyIndex + 1);
@@ -2200,7 +2333,8 @@
       const condition = {field:'',operator:'',value:''};
       const blank=()=>[{tag:'p',children:[{tag:'br'}]}];
       const kind=insertButton.dataset.emailAddCondition;
-      const node=kind==='helper'?{helper:{name:'',mode:'value',value:{field:''}},children:blank()}:kind==='choose' ? {branch:'choose',children:[{branch:'when',ruleCondition:condition,children:blank()},{branch:'otherwise',children:blank()}]} : kind==='repeat' ? {repeat:'',children:blank()} : {condition:kind==='visual'?blankComparison():kind==='xpath'?{expression:''}:condition,children:blank()};
+      if(kind==='spacer'){insertFragment(makeNodes(blank()));return;}
+      const node=kind==='computed'?{computed:{value:{field:''}}}:kind==='image'?{dynamicImage:{value:{text:''},attributes:{alt:'Image'}}}:kind==='block'?{block:{name:'',parameters:[]},children:blank()}:kind==='call'?{blockCall:{name:'',args:[]}}:kind==='helper'?{helper:{name:'',mode:'value',value:{field:''}},children:blank()}:kind==='choose' ? {branch:'choose',children:[{branch:'when',ruleCondition:condition,children:blank()},{branch:'otherwise',children:blank()}]} : kind==='repeat' ? {repeat:'',children:blank()} : {condition:kind==='visual'?blankComparison():kind==='xpath'?{expression:''}:condition,children:blank()};
       const section = makeSection(node, false);
       focusSelection();
       const selection = window.getSelection();
@@ -2214,7 +2348,7 @@
         const trailing = paragraph.cloneNode(false); trailing.append(tail.extractContents());
         paragraph.after(section,trailing);
       } else range.insertNode(section);
-      if(kind==='helper'){range.setStartAfter(section);range.collapse(true);selection.removeAllRanges();selection.addRange(range);savedRange=range.cloneRange();sync();section.querySelector('[data-email-helper-name]').focus();return;}
+      if(['helper','computed','image','block','call'].includes(kind)){range.setStartAfter(section);range.collapse(true);selection.removeAllRanges();selection.addRange(range);savedRange=range.cloneRange();sync();section.querySelector('[data-email-helper-name], [data-email-block-name], [data-email-block-select], [data-email-value-kind]')?.focus();return;}
       const body = section.querySelector('[data-email-section-body][contenteditable="true"]'); body.focus();
       range.selectNodeContents(body.firstChild); range.collapse(true);
       selection.removeAllRanges(); selection.addRange(range); savedRange = range.cloneRange();

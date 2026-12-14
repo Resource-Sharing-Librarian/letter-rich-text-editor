@@ -21,7 +21,7 @@
   const sourceChips=Array.from(pane.querySelectorAll('.email-source-token')).filter(node=>!node.hidden);
   assert(!sourceChips.some(node=>node.textContent.startsWith('Condition:')),'Labels and helper calls are not mislabeled as conditions');
   assert(pane.querySelector('strong .email-label-token'),'Bold Alma labels remain normal bold text with label bubbles');
-  assert(sourceChips.some(node=>node.textContent.startsWith('Template: Id Info Hdr')),'Named helper calls identify themselves as templates');
+  assert(Array.from(pane.querySelectorAll('[data-email-block-select]')).some(select=>select.value==='id-info-hdr'),'Named helper calls have editable reusable-block controls');
   assert(pane.textContent.includes('NOT') && pane.querySelector('[data-email-edit-condition-operator] option[value="equalsExactly"]'),'Negated empty-field comparisons retain their original semantics');
   assert(module.getUnchangedTemplate({emailBody:body()})===globalThis.conditionTestSource.replace(/\r\n/g,'\n').trim(),'Untouched multi-mode XSL exports the original source');
   const bold=Array.from(pane.querySelectorAll('strong')).find(node=>node.textContent==='External ID:');bold.append(document.createTextNode(' edited'));pane.dispatchEvent(new Event('input',{bubbles:true}));

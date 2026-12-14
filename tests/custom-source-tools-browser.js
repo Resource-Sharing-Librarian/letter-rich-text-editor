@@ -1,0 +1,67 @@
+// Imported preserved items must have matching, bubble-only creation controls.
+(async()=>{
+ const checks=[];const assert=(test,message)=>{if(!test)throw new Error(message);checks.push(message);};
+ const wait=async test=>{const end=Date.now()+16000;while(!test()){if(Date.now()>end)throw new Error('Editor did not open');await new Promise(resolve=>setTimeout(resolve,30));}};
+ try{
+  await wait(()=>document.querySelector('[data-email-editor-step="upload-xsl-xml"]'));await new Promise(resolve=>setTimeout(resolve,100));
+  const form=document.querySelector('#builder-form');form.elements.letterType.value='upload-xsl-xml';form.elements.letterType.dispatchEvent(new Event('change',{bubbles:true}));
+  const question=form.querySelector('[data-email-source-question]'),group=form.querySelector('.email-message-field[data-letter-question="upload-xsl-xml"]'),pane=group.querySelector('.email-message-editor'),module=window.letterModules['upload-xsl-xml'];
+  const sample=conditionTestCases.find(item=>item.name==='physical/USPS')?.xml || '<notification_data><title>ABCDE</title><flag>yes</flag><items><item>A</item><item>B</item></items></notification_data>';
+  const source=question.querySelector('[data-email-existing-xsl]'),xml=question.querySelector('[data-email-existing-xml]');
+  const load=async(text,data=sample)=>{source.value=text;xml.value=data;source.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('#submit-button').click();await wait(()=>!pane.closest('[data-email-editor-step]').hidden);};
+  const change=(input,value)=>{if(!input)throw new Error('Missing control');input.value=value;if(input.tagName==='SELECT' && input.value!==value)throw new Error('Missing choice '+value);input.dispatchEvent(new Event(input.tagName==='SELECT'?'change':'input',{bubbles:true}));};
+  const caret=target=>{target.focus();const range=document.createRange();range.selectNodeContents(target);range.collapse(false);getSelection().removeAllRanges();getSelection().addRange(range);document.dispatchEvent(new Event('selectionchange'));};
+  const add=(kind,target=pane)=>{caret(target);group.querySelector('[data-email-add-condition="'+kind+'"]').click();};
+  const body=()=>group.querySelector('[name="emailBody"]').value;
+  const generated=()=>module.applyTemplateReplacements(module.getSessionTemplate(),{emailBody:body()});
+  const preview=(data=sample)=>new DOMParser().parseFromString(module.buildFallbackPreview(data,{emailBody:body()},generated()),'text/html');
+  const key=path=>{const found=Object.keys(module.metadataTokens).find(key=>module.metadataTokens[key].paths.includes(path));if(!found)throw new Error('Missing field '+path);return found;};
+  const message=(section,text)=>{section.querySelector(':scope > [data-email-section-body]').textContent=text;pane.dispatchEvent(new Event('input',{bubbles:true}));};
+  await load(conditionTestSource);
+  const opaque=Array.from(pane.querySelectorAll('.email-source-token')).filter(node=>!node.hidden);
+  assert(opaque.length===0,'The supplied XSL has no visible dotted-outline preserved-code items');
+  assert(pane.querySelectorAll('[data-email-block-select]').length>5,'Reusable calls, including Spacer and Pick Location, have editable selectors');
+  assert(pane.querySelectorAll('[data-email-helper]').length>=5,'Imported local variables have helper-value editors');
+  assert(pane.querySelectorAll('[data-email-image-alt], [data-email-compute-alt]').length>=5,'All imported images have source and alternative-text controls');
+  assert(Array.from(pane.querySelectorAll('[data-email-value-kind]')).some(select=>select.value==='substring'),'Imported shortened titles expose Part of text bubbles');
+  assert(module.getUnchangedTemplate({emailBody:body()})===conditionTestSource.replace(/\r\n/g,'\n').trim(),'Opening the new controls preserves untouched source exactly');
+  const locationCall=Array.from(pane.querySelectorAll('[data-email-block-select]')).find(select=>select.value==='pick-location').closest('[data-email-tool]');locationCall.querySelector('[data-email-edit-block]').click();
+  const definition=Array.from(pane.querySelectorAll('[data-email-block]')).find(node=>JSON.parse(node.dataset.emailBlock).name==='pick-location');
+  assert(definition.querySelector('[data-email-parameter-name]').value==='avail' && definition.querySelector('[data-email-branch="choose"], [data-email-section]'),'Edit block definition opens its parameters and conditional content');
+  assert(!new DOMParser().parseFromString(generated(),'application/xml').querySelector('parsererror'),'Imported reusable-block definitions compile as valid stylesheet-level templates');
+  const firstValue=()=>definition.querySelector('[data-email-tool]');change(firstValue().querySelector('[data-email-value-kind]'),'text');change(firstValue().querySelector('[data-email-value-literal]'),'BLOCK_LOCATION_MARKER');
+  assert(preview(sample).body.textContent.includes('BLOCK_LOCATION_MARKER'),'Editing an imported block definition changes its rendered call sites');
+  const numbered=Array.from(pane.querySelectorAll('[data-email-tool]')).find(node=>JSON.parse(node.dataset.emailTool).dynamicImage?.attributeValues?.alt);
+  change(numbered.querySelector('[data-email-value-kind]'),'concat');
+  const hold=conditionTestCases.find(item=>item.name==='hold/full')?.xml;
+  if(hold)assert(JSON.stringify(Array.from(preview(hold).querySelectorAll('img')).filter(img=>/^cid:Barcode\d+\.png$/.test(img.getAttribute('src'))).map(img=>img.alt))===JSON.stringify(['Barcode1','Barcode2']),'Editing a numbered image preserves its computed alternative text');
+  const simpleXml='<notification_data><title>ABCDE</title><flag>yes</flag><items><item>A</item><item>B</item></items></notification_data>';
+  await load('<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0"><xsl:template match="/"><html><body><div class="messageBody"><p>Start</p></div></body></html></xsl:template></xsl:stylesheet>',simpleXml);
+  group.querySelector('[data-email-clear-message]').click();
+  add('block');let block=pane.querySelector('[data-email-block]');change(block.querySelector('[data-email-block-name]'),'greeting');block.querySelector('[data-email-add-parameter]').click();change(block.querySelector('[data-email-parameter-name]'),'who');
+  message(block,'Hi ');add('computed',block.querySelector('[data-email-section-body]'));
+  let tool=block.querySelector('[data-email-tool]');change(tool.querySelector('[data-email-value-field]'),key('$who'));
+  add('call');let call=Array.from(pane.querySelectorAll('[data-email-tool]')).find(node=>JSON.parse(node.dataset.emailTool).blockCall);change(call.querySelector('[data-email-block-select]'),'greeting');change(call.querySelector('[data-email-value-literal]'),'Reader');
+  assert(preview(simpleXml).body.textContent.includes('Hi Reader'),'A reusable block and parameterized call can be created from scratch');
+  let doc=new DOMParser().parseFromString(generated(),'application/xml');const ns='http://www.w3.org/1999/XSL/Transform';const named=Array.from(doc.getElementsByTagNameNS(ns,'template')).filter(node=>node.getAttribute('name')==='greeting');
+  assert(named.length===1 && named[0].parentElement===doc.documentElement,'New reusable definitions are hoisted once to stylesheet level');
+  change(call.querySelector('[data-email-value-literal]'),'Friend');assert(preview(simpleXml).body.textContent.includes('Hi Friend'),'Call parameter edits change rendered output');
+  group.querySelector('[data-email-command="undo"]').click();assert(preview(simpleXml).body.textContent.includes('Hi Reader'),'Undo restores reusable-call parameters');group.querySelector('[data-email-command="redo"]').click();
+  group.querySelector('[data-email-clear-message]').click();add('computed');
+  const calculated=()=>pane.querySelector('[data-email-tool]');change(calculated().querySelector('[data-email-value-field]'),key('notification_data/title'));change(calculated().querySelector('[data-email-value-kind]'),'substring');
+  const parts=()=>Array.from(calculated().querySelector('.email-value-bubbles').children).filter(node=>node.classList.contains('email-value-bubbles'));
+  change(parts()[1].querySelector('[data-email-value-kind]'),'number');change(parts()[1].querySelector('[data-email-value-literal]'),'1');calculated().querySelector(':scope > .email-condition-heading [data-email-add-value-part]').click();change(parts()[2].querySelector('[data-email-value-literal]'),'3');
+  assert(preview(simpleXml).body.textContent==='ABC','A Part of text value is created with field, start, and length bubbles');
+  group.querySelector('[data-email-clear-message]').click();add('repeat');const repeat=pane.querySelector('[data-email-repeat]');change(repeat.querySelector('.email-repeat-field'),key('notification_data/items/item'));add('image',repeat.querySelector('[data-email-section-body]'));
+  const image=()=>repeat.querySelector('[data-email-tool]');change(image().querySelector('[data-email-value-kind]'),'concat');
+  const imageParts=()=>Array.from(image().querySelector('.email-value-bubbles').children).filter(node=>node.classList.contains('email-value-bubbles'));
+  change(imageParts()[0].querySelector('[data-email-value-literal]'),'cid:Barcode');change(imageParts()[1].querySelector('[data-email-value-kind]'),'position');image().querySelector('[data-email-add-value-part]').click();change(imageParts()[2].querySelector('[data-email-value-literal]'),'.png');
+  assert(JSON.stringify(Array.from(preview(simpleXml).querySelectorAll('img')).map(node=>node.getAttribute('src')))===JSON.stringify(['cid:Barcode1.png','cid:Barcode2.png']),'A numbered barcode image is built from scratch with Join text and Current item number');
+  group.querySelector('[data-email-clear-message]').click();add('helper');const helper=pane.querySelector('[data-email-helper]');change(helper.querySelector('[data-email-helper-name]'),'allowed');change(helper.querySelector('[data-email-value-field]'),key('notification_data/flag'));change(helper.querySelector('[data-email-value-kind]'),'predicate');
+  const comparison=()=>helper.querySelector('[data-email-comparison]');change(comparison().querySelector('[data-email-comparison-operator]'),'equals');const right=Array.from(comparison().children).filter(node=>node.classList.contains('email-value-bubbles'))[1];change(right.querySelector('[data-email-value-literal]'),'yes');
+  add('if');const condition=Array.from(pane.querySelectorAll('[data-email-condition]')).find(node=>!node.closest('[data-email-helper]'));change(condition.querySelector('[data-email-edit-condition-field]'),key('$allowed'));change(condition.querySelector('[data-email-edit-condition-operator]'),'booleanTrue');message(condition,'ALLOWED_TOKEN');
+  assert(preview(simpleXml).body.textContent.includes('ALLOWED_TOKEN')&&!preview(simpleXml.replace('>yes<','>no<')).body.textContent.includes('ALLOWED_TOKEN'),'True/false helper rules are editable and retain boolean values');
+  assert(!pane.querySelector('[data-email-edit-xpath]'),'All new items were built without an XPath editor');
+  return {passed:true,checks};
+ }catch(error){return {passed:false,checks,error:error.message,stack:error.stack};}
+})()

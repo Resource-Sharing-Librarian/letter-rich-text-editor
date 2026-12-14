@@ -43,6 +43,12 @@
   pane.dispatchEvent(new Event('input',{bubbles:true}));
   // Exercise expanded complex rules as well as literal message edits.
   for(const input of pane.querySelectorAll('[data-email-comparison] [data-email-value-literal]'))input.dispatchEvent(new Event('input',{bubbles:true}));
+  // Force newly editable values/images through their compilers while preserving
+  // their values: string(value) and concat(image, '') are identity operations here.
+  for(const tool of pane.querySelectorAll('[data-email-tool]')){
+    const model=JSON.parse(tool.dataset.emailTool);if(!model.computed && !model.dynamicImage)continue;
+    const mode=tool.querySelector('[data-email-value-kind]');mode.value=model.computed?'string':'concat';mode.dispatchEvent(new Event('change',{bubbles:true}));
+  }
   const state={letterType:'upload-xsl-xml',emailBody:group.querySelector('[name="emailBody"]').value};
   const generated=await getTemplateText(state);
   assert(generated.includes('[editor-check]'),'The comparison tests edited/generated code, not only unchanged passthrough');
