@@ -18,11 +18,6 @@ window.EmailEditor.registerSavedLetter({
       "pull-slip-letter-article",
       "Article",
       "sample-article.xml"
-    ],
-    [
-      "pull-slip-letter-book-courier",
-      "Book (Courier)",
-      "sample-input-CSU.xml"
     ]
   ]
 });

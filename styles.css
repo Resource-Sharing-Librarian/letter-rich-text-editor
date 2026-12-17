@@ -1347,6 +1347,7 @@ textarea[aria-invalid="true"] {
 .email-formatting-panel .email-editor-toolbar { margin-top: 0; }
 
 .email-condition-heading-editable { grid-template-columns: minmax(0,1fr); }
+.email-condition-heading-editable > * { min-width: 0; }
 .email-condition-sentence { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; color: #254b70; font-size: .85rem; }
 .email-message-editor .email-condition-sentence > strong { font-size: .9rem; }
 .email-condition-sentence .email-condition-bubble {
@@ -1384,10 +1385,11 @@ textarea[aria-invalid="true"] {
 .email-value-bubbles textarea.email-value-literal { width: 100%; min-height: 6rem; resize: vertical; }
 .email-value-bubbles option { background: white; color: #17324d; }
 .email-comparison-bubbles > .email-condition-rule-select { width: auto; max-width: 100%; }
-.email-helper-controls { display: grid; gap: 10px; min-width: 0; width: 100%; }
+.email-helper-controls { display: grid; grid-template-columns: minmax(0,1fr); gap: 10px; min-width: 0; width: 100%; }
+.email-condition-heading .email-helper-controls button { grid-column: auto; grid-row: auto; justify-self: start; max-width: 100%; text-align: left; }
 .email-helper-controls > label { display: grid; gap: 4px; max-width: 24rem; }
 .email-helper-controls input, .email-helper-controls select { max-width: 100%; }
-.email-block-parameter { display: grid; gap: 8px; border: 1px solid #bbcee0; border-radius: 10px; padding: 10px; min-width: 0; }
+.email-block-parameter { display: grid; grid-template-columns: minmax(0,1fr); gap: 8px; border: 1px solid #bbcee0; border-radius: 10px; padding: 10px; min-width: 0; }
 .email-block-parameter label { display: grid; gap: 4px; min-width: 0; }
 .email-block-parameter input[type="checkbox"], .email-helper-controls input[type="checkbox"] { width: auto; min-height: 0; }
 .email-value-predicate { width: 100%; margin: 0; }

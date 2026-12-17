@@ -1,6 +1,6 @@
 # Letter Rich Text Editor
 
-A separate project based on the Letter Customizer, with seven saved letters and an **Upload XSL and XML** workspace. It has its own Git history and repository: [Resource-Sharing-Librarian/letter-rich-text-editor](https://github.com/Resource-Sharing-Librarian/letter-rich-text-editor). The original Letter Customizer project remains unchanged.
+A separate project based on the Letter Customizer, with **Document Delivery Notification Letter** and an **Upload XSL and XML** workspace. Anonymized XML samples for six additional letters are retained while their authentic Alma default XSL files are gathered. It has its own Git history and repository: [Resource-Sharing-Librarian/letter-rich-text-editor](https://github.com/Resource-Sharing-Librarian/letter-rich-text-editor). The original Letter Customizer project remains unchanged.
 
 ## Run locally
 
@@ -18,7 +18,7 @@ Document Delivery retains its custom starting message, original Alma default XSL
 
 The **Upload XSL and XML** menu option lets people edit a letter before a dedicated option is configured. Choose XSL/XML files or paste both sources, then Submit. The message, variables, conditions, and preview use those sources. Files are read in the browser and kept in memory for the session. **Restore Uploaded XSL** restores the last successfully applied XSL.
 
-The menu also includes Ful Incoming Slip, Ful Resource Request, Resource Sharing Receive Slip, Resource Sharing Return Slip, Resource Sharing Shipping Slip, and Ful Hold Shelf Request Slip. Each uses the shared rich text editor and its saved XSL/XML from the previous tool; see [the source inventory](letters/SOURCE-ASSETS.md). Answer **Do you want to use existing XSL and XML?** (No is selected initially), then Submit to open the editor. All saved XML variations are available as preview samples. Separate `editor-default.xsl` files resolve the older tool's settings markers for four letters while retaining the copied originals. The replacement button restores the configured starting XSL; Document Delivery retains its separate Alma original.
+XML samples for Ful Incoming Slip, Ful Resource Request, Resource Sharing Receive Slip, Resource Sharing Return Slip, Resource Sharing Shipping Slip, and Ful Hold Shelf Request Slip remain in their folders; see [the source inventory](letters/SOURCE-ASSETS.md). The copied builder XSL and derived `editor-default.xsl` files were removed because they were customized templates, not Alma defaults. These six options are temporarily unregistered to avoid loading missing templates. Their pending module and question files remain for setup once authentic Alma XSL is supplied. Document Delivery's existing XSL and XML are unchanged.
 
 Remaining letter folders contain only `.gitkeep`. Use the shared editor when adding them. For newly supplied Alma defaults, initially use the Alma XSL as the starting message. If custom wording is supplied later, keep it in a separate XSL and retain the Alma original for **Replace With Alma Default XSL**.
 

@@ -7,7 +7,8 @@ const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 const context = vm.createContext({window:{}});
 vm.runInContext(read('letters/registry.js'),context);
 const ids = Array.from(context.window.letterIds);
-assert.deepEqual(ids, ['upload-xsl-xml','document-delivery-notification-letter','pull-slip-letter','pick-from-shelf','borrowing-receive-slip','resource-sharing-return-slip-letter','resource-sharing-shipping-slip-letter','ful-hold-shelf-request-slip-letter'], 'All configured letters are available');
+assert.deepEqual(ids, ['upload-xsl-xml','document-delivery-notification-letter'], 'Letters awaiting authentic Alma defaults must not load missing templates');
+const pendingIds=['pull-slip-letter','pick-from-shelf','borrowing-receive-slip','resource-sharing-return-slip-letter','resource-sharing-shipping-slip-letter','ful-hold-shelf-request-slip-letter'];
 const html = read('index.html');
 const selector = html.match(/<select name="letterType">([\s\S]*?)<\/select>/)[1];
 const choices = Array.from(selector.matchAll(/<option value="([^"]+)"/g), match => match[1]).filter(Boolean);
@@ -38,6 +39,12 @@ for (const id of ids) {
 for (const directory of fs.readdirSync(path.join(root,'letters'),{withFileTypes:true})) {
   if (directory.isDirectory() && !ids.includes(directory.name)) {
     const assets = fs.readdirSync(path.join(root,'letters',directory.name));
+    if(pendingIds.includes(directory.name)) {
+      assert(assets.some(file=>file.endsWith('.xml')),`${directory.name} must keep its XML samples`);
+      assert(!assets.some(file=>file.endsWith('.xsl')),`${directory.name} must not retain the removed builder templates`);
+      assert(assets.every(file=>file==='.gitkeep'||file.endsWith('.xml')||['letter-module.js','questions.html'].includes(file)),`${directory.name} retains only XML and pending setup files`);
+      continue;
+    }
     assert(assets.every(file=>file==='.gitkeep' || /\.(?:xsl|xml)$/.test(file)),`${directory.name} may store source XSL/XML without adding editor implementation files`);
     if (assets.some(file=>file!=='.gitkeep')) {
       assert(assets.some(file=>file.endsWith('.xsl')) && assets.some(file=>file.endsWith('.xml')),`${directory.name} must retain both a template and sample XML`);

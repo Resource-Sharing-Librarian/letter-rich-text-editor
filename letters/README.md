@@ -1,6 +1,6 @@
 # Letter setup
 
-Document Delivery and the six print letters listed in [the source inventory](SOURCE-ASSETS.md) are configured. `upload-xsl-xml` is a generic upload workspace; it requires both user-supplied sources and has no letter-specific default content. Other folders are empty placeholders for future letters. All configured letters use the shared rich text editor.
+Document Delivery is configured. The six print letters listed in [the source inventory](SOURCE-ASSETS.md) retain their XML and pending setup files, but are not registered until authentic Alma defaults are supplied. Their former builder XSL and derived starting templates were removed. `upload-xsl-xml` is a generic upload workspace; it requires both user-supplied sources and has no letter-specific default content. Other folders are empty placeholders for future letters. All configured letters use the shared rich text editor.
 
 To add a letter:
 

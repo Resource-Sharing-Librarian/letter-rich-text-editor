@@ -1,6 +1,8 @@
 # Saved-letter layout comparison
 
-This check compares the six saved print letters against independent Windows native XSLT renders of their configured starting XSL, using all 11 registered XML samples. The configured starting files retain the previously copied source files separately; see `letters/SOURCE-ASSETS.md` for the resolved older-builder settings and restored local-circulation branch.
+This check compares the six saved print letters against independent Windows native XSLT renders of their configured starting XSL, using all registered XML samples. The configured starting files retain the previously copied source files separately; see `letters/SOURCE-ASSETS.md` for the resolved older-builder settings and restored local-circulation branch.
+
+The six print letters currently await authentic Alma XSL. Their customized builder templates and derived defaults have been removed, while their XML samples remain. Reconfigure these letters with the actual Alma defaults before running this comparison again. Earlier comparison results applied to the removed customized starting templates, not to authentic Alma defaults.
 
 From the project directory in PowerShell:
 

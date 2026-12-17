@@ -1518,6 +1518,7 @@
         summary.textContent='Define this before the rules that use it. For conditional content, insert IF or Choose sections in its message area.';
       }
       if(node.computed || node.dynamicImage || node.blockCall || node.block){
+        heading.classList.add('email-condition-heading-editable');
         const model=JSON.parse(JSON.stringify(node));const controls=document.createElement('div');controls.className='email-helper-controls';
         const error=document.createElement('span');error.className='email-condition-edit-error';error.setAttribute('role','alert');
         function commit(){

@@ -1,0 +1,37 @@
+<!doctype html><meta charset="utf-8"><title>Tool card layout checks</title>
+<link rel="stylesheet" href="../styles.css"><h1>Tool card layout checks</h1><pre id="results">Loading…</pre>
+<form id="mount"><select name="letterType" hidden><option value="tool-layout">Tool layout</option></select><div id="pane"></div></form>
+<script src="../shared/email-editor.js"></script>
+<script>
+(async()=>{
+ const output=document.querySelector('#results'),checks=[];
+ const assert=(ok,label)=>{if(!ok)throw Error(label);checks.push(label);};
+ try{
+  const path='notification_data/items/physical_item_display_for_printing/available_items/available_item';
+  const xsl='<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0"><xsl:template name="pick-location"><xsl:param name="avail"/><p><xsl:value-of select="$avail/location_name"/></p></xsl:template><xsl:template match="/"><html><body><xsl:variable name="helper" select="'+path+'"/><xsl:call-template name="pick-location"><xsl:with-param name="avail" select="'+path+'"/></xsl:call-template><p><xsl:value-of select="concat(\'Location: \','+path+'/location_name)"/></p><img src="{concat(\'https://example.edu/\','+path+'/location_name,\'.png\')}"/></body></html></xsl:template></xsl:stylesheet>';
+  const xml='<notification_data><items><physical_item_display_for_printing><available_items><available_item><location_name>Olympus Library</location_name></available_item></available_items></physical_item_display_for_printing></items></notification_data>';
+  const editor=EmailEditor.create({letterId:'tool-layout',defaultTemplateFile:'tool.xsl',toolbarSourceUploads:true});
+  await editor.prepareEditorAssets({templateFile:'tool.xsl',sampleFile:'tool.xml',loadText:async file=>file.endsWith('.xsl')?xsl:xml});
+  const template=await(await fetch('../shared/email-editor.html')).text(),mount=document.querySelector('#mount'),pane=document.querySelector('#pane');
+  pane.innerHTML=editor.composeQuestions('<div data-email-editor></div>',template);editor.initializeQuestions(mount);
+  const step=pane.querySelector('[data-email-editor-step]');if(step)step.hidden=false;
+  const cards=Array.from(pane.querySelectorAll('.email-condition-heading')).filter(h=>h.querySelector('.email-helper-controls'));
+  assert(cards.length>=3,'Reusable block, calculated value, and dynamic image cards are present');
+  // Test card widths independently of the editor's viewport-based sidebar.
+  const samples=document.createElement('div');samples.className='email-message-editor';mount.append(samples);
+  for(const heading of cards)samples.append(heading.parentElement);pane.hidden=true;
+  for(const width of [1000,640,360]){
+   mount.style.width=width+'px';mount.style.maxWidth='none';await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+   for(const heading of cards){
+    const title=heading.querySelector('strong'),controls=heading.querySelector('.email-helper-controls'),a=title.getBoundingClientRect(),b=controls.getBoundingClientRect(),box=heading.getBoundingClientRect();
+    assert(a.width>120&&a.height<60,'Card heading remains readable at '+width+'px');
+    assert(b.y>=a.bottom&&b.right<=box.right+1,'Controls stack below the heading and fit at '+width+'px');
+    const buttons=Array.from(controls.querySelectorAll('button')).filter(button=>button.getClientRects().length);
+    for(let i=0;i<buttons.length;i++)for(let j=i+1;j<buttons.length;j++){const x=buttons[i].getBoundingClientRect(),y=buttons[j].getBoundingClientRect();assert(!(Math.min(x.right,y.right)-Math.max(x.left,y.left)>1&&Math.min(x.bottom,y.bottom)-Math.max(x.top,y.top)>1),'Inner action buttons do not overlap at '+width+'px');}
+   }
+  }
+  assert(editor.applyEmailBodyToTemplate(xsl,{emailBody:editor.defaultEmailBody})===xsl,'Card layout preserves generated XSL');
+  output.textContent=JSON.stringify({passed:true,cards:cards.length,checks:checks.length},null,2);
+ }catch(error){output.textContent=JSON.stringify({passed:false,error:error.message,checks:checks.length},null,2);}
+})();
+</script>
