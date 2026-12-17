@@ -1,0 +1,47 @@
+<!doctype html><meta charset="utf-8"><title>Saved letter integration checks</title>
+<h1>Saved letter integration checks</h1><pre id="results">Loading…</pre>
+<iframe id="app" src="../index.html" title="Editor under test" style="width:100%;height:800px"></iframe>
+<script>
+(async()=>{
+ const rows=[],frame=document.querySelector('#app'),output=document.querySelector('#results');
+ const wait=async(test,label)=>{const end=Date.now()+30000;while(!test()){if(Date.now()>end)throw Error(label);await new Promise(r=>setTimeout(r,40));}};
+ const assert=(ok,label)=>{if(!ok)throw Error(label);};
+ try{
+  await wait(()=>frame.contentWindow.getTemplateText,'Editor did not initialize');
+  let win=frame.contentWindow,doc=frame.contentDocument,form=doc.querySelector('#builder-form');
+  const ids=win.letterIds.filter(id=>win.letterModules[id].previewFormat==='print' && (!new URLSearchParams(location.search).has('letter') || new URLSearchParams(location.search).get('letter')===id));
+  for(const id of ids){
+   // Each large imported letter gets a fresh editor document for its workflow.
+   if(rows.length){const previous=doc;frame.src='../index.html?check='+id;await wait(()=>frame.contentDocument!==previous&&frame.contentWindow.getTemplateText,'Fresh editor did not initialize');win=frame.contentWindow;doc=frame.contentDocument;form=doc.querySelector('#builder-form');}
+   const module=win.letterModules[id];form.elements.letterType.value=id;form.elements.letterType.dispatchEvent(new win.Event('change',{bubbles:true}));
+   const pane=doc.querySelector('[data-email-editor-step="'+id+'"]');
+   assert(pane.hidden,'Saved letters must wait for setup submission');
+   const question=doc.querySelector('[data-email-source-question][data-letter-question="'+id+'"]');
+   assert(question&&question.querySelector('[data-email-use-sources]').value==='no','Existing-source question defaults to No');
+   doc.querySelector('#submit-button').click();await wait(()=>!pane.hidden,'Editor did not open: '+id);
+   assert(pane.querySelector('.email-message-editor').textContent.trim(),'The selected letter must import its XSL');
+   doc.querySelector('#submit-button').click();
+   await wait(()=>doc.querySelector('#rendered-preview').getAttribute('aria-busy')==='false'&&doc.querySelector('.letter-document-frame')?.dataset.previewReady==='true','Preview did not finish: '+id);
+   const generated=doc.querySelector('#xsl-preview').textContent,source=await(await fetch('../'+module.definition.templateFile.replace(/^\.\//,''))).text();
+   assert(generated.replace(/\r\n/g,'\n').includes(source.slice(source.indexOf('<xsl:stylesheet')).trim().replace(/\r\n/g,'\n')),'Untouched XSL must preserve the starting source: '+id);
+   assert(!/@@[A-Z][A-Z_]+@@/.test(generated),'Old builder markers must not leak into generated XSL');
+   for(const key of module.getAllowedPreviewSamples()){
+    const previous=doc.querySelector('.letter-document-frame');
+    doc.querySelector('[data-preview-sample="'+key+'"]').click();
+    await wait(()=>doc.querySelector('.letter-document-frame')!==previous&&doc.querySelector('.letter-document-frame')?.dataset.previewReady==='true','XML sample preview did not finish: '+key);
+    const preview=doc.querySelector('.letter-document-frame').contentDocument;
+    assert(!/Preview unavailable/i.test(preview.body.textContent),'Preview failed: '+key+' '+preview.body.textContent);
+    assert(preview.body.textContent.trim()||preview.images.length,'Preview is blank: '+key);
+    rows.push({letter:id,sample:key,passed:true});output.textContent=JSON.stringify({completed:rows.length,rows},null,2);
+   }
+   const paragraph=doc.createElement('p');paragraph.textContent='SAVED_LETTER_EDIT_CHECK';
+   const editor=pane.querySelector('.email-message-editor');editor.append(paragraph);editor.dispatchEvent(new win.Event('input',{bubbles:true}));
+   const previous=doc.querySelector('.letter-document-frame');doc.querySelector('#submit-button').click();
+   await wait(()=>doc.querySelector('.letter-document-frame')!==previous&&doc.querySelector('.letter-document-frame')?.dataset.previewReady==='true','Edited preview did not finish: '+id);
+   assert(doc.querySelector('#xsl-preview').textContent.includes('SAVED_LETTER_EDIT_CHECK'),'Editing must update generated XSL: '+id);
+   assert(!/Preview unavailable/i.test(doc.querySelector('.letter-document-frame').contentDocument.body.textContent),'Edited preview failed: '+id);
+  }
+  output.textContent=JSON.stringify({passed:true,samples:rows.length,letters:new Set(rows.map(row=>row.letter)).size,rows},null,2);
+ }catch(error){output.textContent=JSON.stringify({passed:false,error:error.message,rows},null,2);}
+})();
+</script>

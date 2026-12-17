@@ -1,6 +1,6 @@
 # Letter Rich Text Editor
 
-A separate project based on the Letter Customizer, with **Document Delivery Notification Letter** configured and an **Upload XSL and XML** workspace for other letters. It has its own Git history and repository: [Resource-Sharing-Librarian/letter-rich-text-editor](https://github.com/Resource-Sharing-Librarian/letter-rich-text-editor). The original Letter Customizer project remains unchanged.
+A separate project based on the Letter Customizer, with seven saved letters and an **Upload XSL and XML** workspace. It has its own Git history and repository: [Resource-Sharing-Librarian/letter-rich-text-editor](https://github.com/Resource-Sharing-Librarian/letter-rich-text-editor). The original Letter Customizer project remains unchanged.
 
 ## Run locally
 
@@ -18,7 +18,9 @@ Document Delivery retains its custom starting message, original Alma default XSL
 
 The **Upload XSL and XML** menu option lets people edit a letter before a dedicated option is configured. Choose XSL/XML files or paste both sources, then Submit. The message, variables, conditions, and preview use those sources. Files are read in the browser and kept in memory for the session. **Restore Uploaded XSL** restores the last successfully applied XSL.
 
-All other letter folders contain only `.gitkeep`. None is registered or shown in the selector. Add each letter from its newly supplied Alma default XSL and example XML, using the shared editor and the same two setup questions. Initially use the Alma XSL as the starting message. If custom wording is supplied later, keep it in a separate XSL and retain the Alma original for **Replace With Alma Default XSL**.
+The menu also includes Ful Incoming Slip, Ful Resource Request, Resource Sharing Receive Slip, Resource Sharing Return Slip, Resource Sharing Shipping Slip, and Ful Hold Shelf Request Slip. Each uses the shared rich text editor and its saved XSL/XML from the previous tool; see [the source inventory](letters/SOURCE-ASSETS.md). Answer **Do you want to use existing XSL and XML?** (No is selected initially), then Submit to open the editor. All saved XML variations are available as preview samples. Separate `editor-default.xsl` files resolve the older tool's settings markers for four letters while retaining the copied originals. The replacement button restores the configured starting XSL; Document Delivery retains its separate Alma original.
+
+Remaining letter folders contain only `.gitkeep`. Use the shared editor when adding them. For newly supplied Alma defaults, initially use the Alma XSL as the starting message. If custom wording is supplied later, keep it in a separate XSL and retain the Alma original for **Replace With Alma Default XSL**.
 
 See [the shared editor guide](shared/README.md) and [letter setup](letters/README.md) for the file layout. Metadata choices come from each letter's XML. Keep letter-specific behavior in its own module.
 

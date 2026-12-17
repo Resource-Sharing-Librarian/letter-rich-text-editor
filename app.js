@@ -1131,7 +1131,7 @@ async function renderTransformedOutput(xslText, state) {
       }
       if(!markup)markup=documentBuilder(xmlText,state,xslText);
       if(epoch!==letterPreviewEpoch)return;
-      if(markup){await renderIsolatedLetterPreview(markup,{epoch,printLayout:/@page\b|@media\s+[^{}]*print|media\s*=\s*["'][^"']*print/i.test(xslText)});return;}
+      if(markup){await renderIsolatedLetterPreview(markup,{epoch,printLayout:!isEmailPreview || /@page\b|@media\s+[^{}]*print|media\s*=\s*["'][^"']*print/i.test(xslText)});return;}
     }catch(error){console.error(error);if(epoch===letterPreviewEpoch)renderedPreview.textContent='Preview unavailable: '+error.message;return;}
   }
 

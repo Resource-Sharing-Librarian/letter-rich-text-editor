@@ -44,6 +44,8 @@ window.letterModules['your-email-letter'] = {
 
 The shared defaults supply email preview format, message state, validation, source questions, and the submit gate. Bootstrap loads the definition's XSL and first sample XML before mounting the editor. Omit `defaultEmailBody` to import the actual XSL message. Metadata choices come from that letter's XML; an optional curated list can vary by letter.
 
+Saved print letters can call `EmailEditor.registerSavedLetter({id,name,code,template,samples})`. Each sample is `[uniqueKey,label,filename]`; filenames resolve within that letter's folder. This shared registration supplies the editor, setup gate, print preview, and safe stand-ins for Alma includes. Its small per-letter module and `questions.html` list only that letter's assets and sample buttons. `tests/saved-letters.html` exercises all six saved print letters and their XML sample variations.
+
 When the user supplies custom wording later, save it separately and point `defaultTemplateFile` and the definition's `templateFile` at that custom XSL. Set `almaDefaultTemplateFile` to the retained original Alma file. **Replace With Alma Default XSL** will still restore Alma's version. Without a separate Alma file configured, that button restores the starting XSL. Document Delivery already uses separate custom and Alma sources.
 
 `composeQuestions` fills the placeholder during bootstrap, builds that letter's insert buttons from its XML leaf fields, including blank fields, and namespaces accessibility IDs. Each editor finds only its own letter's pane. The Email insert stores its typed address in the message token; metadata and miscellaneous inserts use the configured XML paths. Direct variable output and safe styles remain shared.

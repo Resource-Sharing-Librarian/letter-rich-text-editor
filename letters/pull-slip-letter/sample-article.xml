@@ -1,0 +1,508 @@
+<notification_data>
+<alternate_symbol />
+<assignee />
+<borrowing_library_address>
+<city>Valhalla</city>
+<country>USA</country>
+<country_display>Yggdrasil</country_display>
+<create_date>04/03/2026</create_date>
+<create_date_allow_null />
+<created_by_user />
+<end_date_beginning_of_day />
+<entity_action />
+<library_id />
+<library_unit_id />
+<line1>616 Bifrost Way</line1>
+<line2 />
+<line3 />
+<line4 />
+<line5 />
+<modification_date_allow_null />
+<modified_by_user />
+<note />
+<originating_id />
+<postal_code>00001</postal_code>
+<preferred>false</preferred>
+<segment_types_display />
+<start_date_beginning_of_day />
+<state_province>Asgard</state_province>
+<user_address_types_display />
+</borrowing_library_address>
+<enable_quick_print>true</enable_quick_print>
+<general_data>
+<address_c>None;None</address_c>
+<address_c>None;None</address_c>
+<address_from>Email@youremail.edu (Do Not Reply)</address_from>
+<current_date>04/03/2026</current_date>
+<current_time>02:08:06 PM PDT</current_time>
+<letter_channel_info />
+<letter_name>Resource Sharing Lending Slip Letter</letter_name>
+<letter_type>FulIncomingSlipLetter</letter_type>
+<subject>Resource Sharing Lending Slip</subject>
+</general_data>
+<group_qualifier>01MCU0000001</group_qualifier>
+<incoming_request>
+<message />
+<pickup_partner_local_member_id />
+<pickup_partner_name />
+<request>false</request>
+<active_messages>false</active_messages>
+<active_notes>false</active_notes>
+<actual_format_returnable>false</actual_format_returnable>
+<additional_borrower_information>Asgard Realm University</additional_borrower_information>
+<alerts />
+<allow_other_format>false</allow_other_format>
+<assign_to />
+<assignee />
+<base_fee_amount />
+<borrowing_institution>Asgard Realm University</borrowing_institution>
+<borrowing_library>Asgard Realm University</borrowing_library>
+<cancel_note />
+<cancel_reason />
+<checkedin_possible>false</checkedin_possible>
+<citation_type>CR</citation_type>
+<claim_available>false</claim_available>
+<complete_possible>true</complete_possible>
+<completing_request>false</completing_request>
+<contact_address>616 Bifrost Way, Valhalla, Asgard 00001</contact_address>
+<contact_email />
+<contact_phone />
+<copyright_approval_status>Null</copyright_approval_status>
+<copyright_fee_amount />
+<costs_currency />
+<create_date>04/02/2026</create_date>
+<create_date_allow_null />
+<create_date_str>04/02/2026</create_date_str>
+<create_date_with_time_str>04/02/2026 11:00:55 AM PDT</create_date_with_time_str>
+<created_by_user />
+<date_for_reply />
+<date_for_reply_str />
+<date_received_by_partner />
+<desired_due_date />
+<display />
+<document_delivery_file_name />
+<document_delivery_link_indicator />
+<document_delivery_max_num_of_views />
+<document_delivery_num_of_views />
+<due_date />
+<due_date_str />
+<duplicated>false</duplicated>
+<book_indication>false</book_indication>
+<entity_action />
+<event_name />
+<expiration_date />
+<external_file_url />
+<external_request_id>01MCU0000001</external_request_id>
+<format>DIGITAL</format>
+<format_str>DIGITAL</format_str>
+<forward_or_answer_available>false</forward_or_answer_available>
+<from_auto_renew_job>false</from_auto_renew_job>
+<hide_non_requestable_holdings>false</hide_non_requestable_holdings>
+<identifier>1098-4275</identifier>
+<id />
+<inquire_available>false</inquire_available>
+<integration_profile_id />
+<integration_profile_id_str />
+<internal_reason_unfilled />
+<internal_request_id>16521805260002918</internal_request_id>
+<invoice_id />
+<invoice_paid />
+<invoice_printed />
+<invoice_sent_date />
+<anonymized>false</anonymized>
+<rapido_request>true</rapido_request>
+<item_barcode />
+<item_exists_for_renew>true</item_exists_for_renew>
+<item_id />
+<item_id_for_fill_locally />
+<item_return_date />
+<item_sent_date />
+<journal_title>Journal of the Arcane</journal_title>
+<labels />
+<language />
+<lending_partner />
+<level_of_service />
+<library_id>13699140002918</library_id>
+<library_unit_id />
+<locate_status>ResourceLocated</locate_status>
+<lost_damaged_fee>
+<currency />
+<normalized_sum />
+<sum />
+<vat>0.00</vat>
+</lost_damaged_fee>
+<lost_damaged_invoice_id />
+<lost_damaged_invoice_paid />
+<lost_damaged_invoice_printed />
+<lost_damaged_invoice_sent_date />
+<lost_damaged_status_type>false</lost_damaged_status_type>
+<manual_rapido_request>false</manual_rapido_request>
+<max_cost_error />
+<message_id>11796881</message_id>
+<mms_id>991015620732602918</mms_id>
+<modification_date_allow_null />
+<modification_date_str>04/02/2026</modification_date_str>
+<modification_date_with_time_str>04/02/2026 11:00:56 AM PDT</modification_date_with_time_str>
+<modified_by_user />
+<multi_barcode_visible>false</multi_barcode_visible>
+<multi_item_barcode_str>Multiple barcodes</multi_item_barcode_str>
+<needed_by />
+<needed_by_date_str />
+<needed_by_dummy>
+<calendar>12/31/1969</calendar>
+<calendar_ui />
+<day>1</day>
+<day_ui />
+<default_value_for_with_validation>0</default_value_for_with_validation>
+<full_date />
+<full_date_from_ui />
+<input_date_tag_format>00.00.0</input_date_tag_format>
+<month>0</month>
+<month_ui />
+<date>true</date>
+<year>1970</year>
+<year_ui />
+</needed_by_dummy>
+<newly_created>true</newly_created>
+<note>Please use rush delivery via Bifrost</note>
+<note_to_partner />
+<num_of_items>0</num_of_items>
+<num_of_move_requests>0</num_of_move_requests>
+<num_of_retruned_items>0</num_of_retruned_items>
+<originating_system_id />
+<overdue_sent />
+<overdue_sent_date />
+<override_fees_ind />
+<override_max_cost_amount />
+<override_max_cost_ind />
+<override_total_costs>false</override_total_costs>
+<page_overage_fee_amount />
+<partner_code />
+<partner_data />
+<partner_id>8863792030002918</partner_id>
+<partner_name />
+<pod_id />
+<pre_recall_data_exists>false</pre_recall_data_exists>
+<prev_temp_location />
+<print_slip_date>04/03/2026</print_slip_date>
+<print_slip_date_dummy>04/03/2026</print_slip_date_dummy>
+<profile_type />
+<rapid_enabled>true</rapid_enabled>
+<rapido_allow_renew>false</rapido_allow_renew>
+<rapido_delivery_option />
+<rapido_policy_id />
+<rapido_requester_id />
+<rapido_rule_result />
+<rapido_visiting_patron>false</rapido_visiting_patron>
+<rapidr_external_request_id>-01MCU0000001</rapidr_external_request_id>
+<reactivate_general_msg>false</reactivate_general_msg>
+<reactivate_privilege>true</reactivate_privilege>
+<reason_unfilled />
+<reassign_link_visible>true</reassign_link_visible>
+<recall_date />
+<reject_possible>true</reject_possible>
+<release_assign_link_visible>false</release_assign_link_visible>
+<request_completed>false</request_completed>
+<request_metadata>&lt;?xml version="1.0" encoding="UTF-8"?&gt; &lt;dc:record xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"&gt;&lt;dc:material_type&gt;Journal&lt;/dc:material_type&gt;&lt;dc:identifier_issn&gt;1098-4275&lt;/dc:identifier_issn&gt;&lt;dc:date&gt;2021&lt;/dc:date&gt;&lt;dc:rlterms_issue&gt;6 &lt;/dc:rlterms_issue&gt;&lt;dc:rlterms_pages&gt;1&lt;/dc:rlterms_pages&gt;&lt;dc:oclc_number&gt;38589589&lt;/dc:oclc_number&gt;&lt;dc:title&gt;Enchantment Removal: Results of 3200 Experiments With Removing Enchantments From a Hammer&lt;/dc:title&gt;&lt;dc:creator&gt;Loki Laufeyson&lt;/dc:creator&gt;&lt;dc:rlterms_journalTitle&gt;Journal of the Arcane&lt;/dc:rlterms_journalTitle&gt;&lt;dc:rlterms_volumePartNumber&gt;149 &lt;/dc:rlterms_volumePartNumber&gt;&lt;/dc:record&gt;</request_metadata>
+<requested_barcode />
+<requested_item />
+<requested_media />
+<requester_email>InterlibraryLoan@ARU.edu</requester_email>
+<resource_from_network>false</resource_from_network>
+<resource_slip_printed>true</resource_slip_printed>
+<resource_slip_reported>false</resource_slip_reported>
+<return_staus_date />
+<service_level_fee_amount />
+<service_provider />
+<shipping_cost>
+<currency />
+<normalized_sum />
+<sum />
+<vat>0.00</vat>
+</shipping_cost>
+<shipping_cost_provided>false</shipping_cost_provided>
+<shipping_u />
+<specific_edition>false</specific_edition>
+<status>BEING_PROCESSED</status>
+<status_before_edit />
+<terms_of_use />
+<title>Enchantment Removal: Results of 3200 Experiments With Removing Enchantments From a Hammer</title>
+<tracking_number />
+<transaction_result />
+<type_value>Link</type_value>
+<unavailable_resource>false</unavailable_resource>
+<update_request_id_available>false</update_request_id_available>
+<vat_fee_amount />
+<will_be_shipped />
+</incoming_request>
+<items />
+<languages>
+<string>en</string>
+</languages>
+<letter_params />
+<letter_texts />
+<level_of_service />
+<metadata>
+<additional_author />
+<additional_person_name />
+<additional_title />
+<autho_initials />
+<author>Loki Laufeyson</author>
+<availability />
+<barcode />
+<call_number>PS3607.O5979 W58 2021</call_number>
+<chapter />
+<chapter_author />
+<chapter_title />
+<citation_type_name />
+<composer />
+<creator_and_publisher />
+<creator_and_publisher_for_export />
+<doi />
+<edition />
+<editor />
+<electronic_location />
+<end_page />
+<end_page10 />
+<end_page2 />
+<end_page3 />
+<end_page4 />
+<end_page5 />
+<end_page6 />
+<end_page7 />
+<end_page8 />
+<end_page9 />
+<identifier />
+<isbn />
+<issn>1098-4275</issn>
+<issue>6 </issue>
+<journal_title>Journal of the Arcane</journal_title>
+<lcc_number />
+<material_type>Article</material_type>
+<music_part />
+<normalized_title>Enchantment Removal: Results of 3200 Experiments With Removing Enchantments From a Hammer</normalized_title>
+<note />
+<oclc_number>38589589</oclc_number>
+<opus />
+<other_standard_id />
+<pages>1</pages>
+<pages_normalized>1</pages_normalized>
+<part />
+<place_of_publication />
+<pmid />
+<pnx_format />
+<publication_date>2021</publication_date>
+<publisher />
+<remote_record_id />
+<series />
+<series_title_number />
+<song_movement />
+<source />
+<start_page />
+<start_page10 />
+<start_page2 />
+<start_page3 />
+<start_page4 />
+<start_page5 />
+<start_page6 />
+<start_page7 />
+<start_page8 />
+<start_page9 />
+<subjects />
+<title>Enchantment Removal: Results of 3200 Experiments With Removing Enchantments From a Hammer</title>
+<upper_title_link>true</upper_title_link>
+<url />
+<volume>149 </volume>
+<volume_bk />
+<year />
+</metadata>
+<nacsis_data />
+<normalize_sum_strategy />
+<organization_unit>
+<address>
+<city>Mt. Olympus</city>
+<country>Greece</country>
+<country_display />
+<create_date>11/04/2016</create_date>
+<create_date_allow_null />
+<created_by_user />
+<end_date_beginning_of_day />
+<entity_action />
+<library_id />
+<library_unit_id />
+<line1>12 Thunder Ave</line1>
+<line2></line2>
+<line3></line3>
+<line4></line4>
+<line5></line5>
+<modification_date_allow_null />
+<modified_by_user />
+<note />
+<originating_id />
+<postal_code>3000</postal_code>
+<preferred>true</preferred>
+<segment_types_display>
+<string>Patron Communications</string>
+<string>Primary</string>
+</segment_types_display>
+<start_date_beginning_of_day />
+<state_province>BC</state_province>
+<user_address_types_display />
+</address>
+<automatic_creation>false</automatic_creation>
+<automatically_activate_locate_profile>false</automatically_activate_locate_profile>
+<automatically_locate_resource>false</automatically_locate_resource>
+<bibliographic_titles />
+<cancel_request_on_locate_failure>false</cancel_request_on_locate_failure>
+<code>01MCU_ASG</code>
+<code_rfid />
+<country />
+<create_date />
+<create_date_allow_null />
+<created_by_user />
+<data_encryption_type />
+<default_acq_loctaion_id />
+<default_item_loctaion_id />
+<default_move_loctaion_id />
+<default_pickup_loctaion_id />
+<default_printer />
+<description>Olympus State University</description>
+<digital_objects />
+<digital_storage_size />
+<disable_call_number_calculation>false</disable_call_number_calculation>
+<edi_code />
+<edi_type />
+<email>
+<create_date>11/04/2016</create_date>
+<create_date_allow_null />
+<created_by_user />
+<description />
+<email />
+<entity_action />
+<esploro_display_email>0</esploro_display_email>
+<external_id />
+<library_id />
+<library_unit_id />
+<modification_date_allow_null />
+<modified_by_user />
+<originating_id />
+<preferred>true</preferred>
+</email>
+<entity_action />
+<hold_shelf_email_delay />
+<ignore_electronic>false</ignore_electronic>
+<ignore_electronic_for_physical_s>false</ignore_electronic_for_physical_s>
+<inactive_dates_end_bor />
+<inactive_dates_end_lend />
+<inactive_dates_start_bor />
+<inactive_dates_start_lend />
+<inactive_digital_from_physical_lending />
+<inactive_physical_lending />
+<isil_code />
+<itemless_library />
+<leader_institution_id>0001</leader_institution_id>
+<library_id />
+<library_unit_id />
+<modification_date_allow_null />
+<modified_by_user />
+<name>Olympus State University</name>
+<named_users />
+<org_scope>
+<customer_id>0001</customer_id>
+<institution_id>0002</institution_id>
+<library_id />
+<library_unit_id />
+</org_scope>
+<organization_id>0002</organization_id>
+<organization_path>0001.0002</organization_path>
+<organization_type>INSTITUTION</organization_type>
+<parent_org_id>0001</parent_org_id>
+<path>01MCU.01MCU_ASG</path>
+<personal_delivery_by_other_libraries>false</personal_delivery_by_other_libraries>
+<phone>
+<create_date>11/04/2016</create_date>
+<create_date_allow_null />
+<created_by_user />
+<entity_action />
+<esploro_display_phone>0</esploro_display_phone>
+<external_id />
+<library_id />
+<library_unit_id />
+<modification_date_allow_null />
+<modified_by_user />
+<originating_id />
+<phone>(999) 999-9999</phone>
+<preferred>true</preferred>
+<preferred_phone />
+<preferred_sms />
+</phone>
+<premium_sandbox>0</premium_sandbox>
+<prod_instance_name />
+<rapido_symbol />
+<reject_not_available>false</reject_not_available>
+<reject_not_requestable>false</reject_not_requestable>
+<reject_on_locate_failure>false</reject_on_locate_failure>
+<reject_only_electronic>false</reject_only_electronic>
+<reshelf_period />
+<resource_sharing_library>false</resource_sharing_library>
+<extend_due_date />
+<uresolver_locate>false</uresolver_locate>
+<serves_other_institutions>false</serves_other_institutions>
+<ship_resources_directly>false</ship_resources_directly>
+<standard_sandbox />
+<status>ACTIVE</status>
+<support_code />
+<temp_inactive_borrowing>false</temp_inactive_borrowing>
+<temp_inactive_lending>false</temp_inactive_lending>
+<unique_ejournal_titles />
+<url_mapping_prefix>Asgard-Realm-University</url_mapping_prefix>
+</organization_unit>
+<partner_code>Asgard Realm University</partner_code>
+<partner_integration_type>NGRS</partner_integration_type>
+<partner_name>Asgard Realm University</partner_name>
+<partner_system_type>NGRS</partner_system_type>
+<pickup_partner_address />
+<pod_id />
+<pod_name>9 Realms Pod</pod_name>
+<receivers>
+<receiver>
+<attached_to_entity_id>0000000000000001</attached_to_entity_id>
+<entity_id />
+<entity_type />
+<params />
+<preferred_language />
+<printer>
+<code>RAPIDO</code>
+<create_date>04/11/2022</create_date>
+<create_date_allow_null />
+<created_by_user />
+<description />
+<email />
+<entity_action />
+<library_id>0000000000000001</library_id>
+<library_unit_id />
+<modification_date_allow_null />
+<modified_by_user />
+<name>Rapido Printing</name>
+<printout_queue_indicator>true</printout_queue_indicator>
+</printer>
+<receiver_id />
+<receiver_type />
+<receiver_type_class>com.exlibris.core.infra.model.HPrinter</receiver_type_class>
+</receiver>
+</receivers>
+<renewals_allowed>false</renewals_allowed>
+<requested_media_description />
+<send_after_commit>true</send_after_commit>
+<sms_content />
+<throw_exceptions>false</throw_exceptions>
+<webhook_data>
+<fees />
+<items />
+<loans />
+<outgoing_resource_sharing_requests />
+<receivers />
+<smss_content />
+<user_requests />
+</webhook_data>
+</notification_data>

@@ -7,7 +7,7 @@ const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 const context = vm.createContext({window:{}});
 vm.runInContext(read('letters/registry.js'),context);
 const ids = Array.from(context.window.letterIds);
-assert.deepEqual(ids, ['upload-xsl-xml','document-delivery-notification-letter'], 'Document Delivery and the upload workspace are the available options');
+assert.deepEqual(ids, ['upload-xsl-xml','document-delivery-notification-letter','pull-slip-letter','pick-from-shelf','borrowing-receive-slip','resource-sharing-return-slip-letter','resource-sharing-shipping-slip-letter','ful-hold-shelf-request-slip-letter'], 'All configured letters are available');
 const html = read('index.html');
 const selector = html.match(/<select name="letterType">([\s\S]*?)<\/select>/)[1];
 const choices = Array.from(selector.matchAll(/<option value="([^"]+)"/g), match => match[1]).filter(Boolean);
@@ -17,7 +17,7 @@ vm.runInContext(read('shared/email-editor.js'),context);
 for (const id of ids) {
   vm.runInContext(read(`letters/${id}/letter-module.js`),context);
   const module = context.window.letterModules[id];
-  assert.equal(module.previewFormat,'email', 'Every configured letter uses the rich text editor');
+  assert.equal(module.previewFormat,['upload-xsl-xml','document-delivery-notification-letter'].includes(id)?'email':'print');
   assert.deepEqual(Array.from(module.stateFields),['emailBody']);
   for (const hook of ['composeQuestions','initializeQuestions','handleFormSubmit','prepareEditorAssets','getUnchangedTemplate','applyTemplateReplacements']) assert.equal(typeof module[hook], 'function', `Missing shared editor hook: ${hook}`);
   const sources = [module.definition.templateFile, ...Object.values(module.previewSamples).map(sample=>sample.file)];
@@ -27,17 +27,25 @@ for (const id of ids) {
   }
   const questions = module.composeQuestions(read(`letters/${id}/questions.html`),read('shared/email-editor.html'));
   assert(questions.includes('data-email-editor-step='));
-  assert(module.requiresSourceUpload ? questions.includes('data-email-source-file="xsl"') && questions.includes('data-email-source-file="xml"') : questions.includes('data-email-toolbar-upload="xsl"') && questions.includes('data-email-toolbar-upload="xml"'));
+  assert(module.requiresSourceUpload ? questions.includes('data-email-source-file="xsl"') && questions.includes('data-email-source-file="xml"') : id==='document-delivery-notification-letter' ? questions.includes('data-email-toolbar-upload="xsl"') && questions.includes('data-email-toolbar-upload="xml"') : questions.includes('Do you want to use existing XSL and XML?'));
   assert(!/name="(?:loginMethod|downloadLinkText|departmentEmail)"/.test(questions),'Only the shared source setup is used');
-  if (!module.requiresSourceUpload) assert(read(`letters/${id}/alma-default.xsl`).includes('<xsl:stylesheet'),'The separate Alma default is preserved');
+  if (id==='document-delivery-notification-letter') assert(read(`letters/${id}/alma-default.xsl`).includes('<xsl:stylesheet'),'The separate Alma default is preserved');
+  if(module.previewFormat==='print') {
+    assert(!/@@[A-Z][A-Z_]+@@/.test(read(module.definition.templateFile)),'Old builder settings must be resolved in the editor starting XSL');
+    for(const key of module.getAllowedPreviewSamples()) assert(questions.includes(`data-preview-sample="${key}"`),'Every saved XML sample must have a preview button');
+  }
 }
 for (const directory of fs.readdirSync(path.join(root,'letters'),{withFileTypes:true})) {
   if (directory.isDirectory() && !ids.includes(directory.name)) {
-    assert.deepEqual(fs.readdirSync(path.join(root,'letters',directory.name)),['.gitkeep'],`${directory.name} must remain an empty starting point`);
+    const assets = fs.readdirSync(path.join(root,'letters',directory.name));
+    assert(assets.every(file=>file==='.gitkeep' || /\.(?:xsl|xml)$/.test(file)),`${directory.name} may store source XSL/XML without adding editor implementation files`);
+    if (assets.some(file=>file!=='.gitkeep')) {
+      assert(assets.some(file=>file.endsWith('.xsl')) && assets.some(file=>file.endsWith('.xml')),`${directory.name} must retain both a template and sample XML`);
+    }
   }
 }
 const sample = read('letters/document-delivery-notification-letter/sample-document-delivery-notification.xml');
 assert(sample.includes('<name>Odinson, Thor</name>'));
 assert(!/(Christopher|Sacramento|01CALS|::enc::|s3\.amazonaws)/i.test(sample),'Preview XML remains anonymized');
 for (const file of ['app.js','bootstrap.js','shared/email-editor.js','server.cjs']) new vm.Script(read(file),{filename:file});
-console.log('Validation passed (Document Delivery, upload workspace, shared editor, independent assets, and empty future-letter folders).');
+console.log('Validation passed (Document Delivery, upload workspace, shared editor, independent assets, and reserved future-letter source folders).');

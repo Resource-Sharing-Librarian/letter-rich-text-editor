@@ -2865,5 +2865,37 @@
     }
     return root.children.filter(node => typeof node !== 'string' || node.trim()).map(node => format(node, 0)).join('\n');
   }
-  window.EmailEditor = { create, formatXsl, cleanNamespaces };
+  // Saved letters share one setup and preview implementation; their modules
+  // only name the source files and the XML samples they make available.
+  function registerSavedLetter({id, name, code, template, samples}) {
+    const folder='./letters/'+id+'/', templateFile=folder+template;
+    const previewTemplates=[
+      '<xsl:template name="generalStyle"><style>body {font-family:Arial,sans-serif;}</style></xsl:template>',
+      '<xsl:template name="bodyStyleCss">font-family:Arial,sans-serif;</xsl:template>',
+      '<xsl:template name="head"><div style="background:#eee;padding:16px;"><strong><xsl:value-of select="notification_data/general_data/letter_name"/></strong></div></xsl:template>',
+      '<xsl:template name="lastFooter"><div style="background:#444;color:white;padding:12px;text-align:center;"><xsl:value-of select="notification_data/organization_unit/name"/></div></xsl:template>',
+      ...['header','letterHeader'].map(name=>'<xsl:template name="'+name+'"><xsl:call-template name="head"/></xsl:template>'),
+      ...['footer','letterFooter'].map(name=>'<xsl:template name="'+name+'"><xsl:call-template name="lastFooter"/></xsl:template>'),
+      ...['senderReceiver','mailReason','recordTitle','listStyleCss'].map(name=>'<xsl:template name="'+name+'"/>')
+    ];
+    const editor=create({letterId:id,defaultTemplateFile:templateFile,previewIncludeTemplates:previewTemplates.join('')});
+    const previewSamples=Object.fromEntries(samples.map(([key,label,file])=>[key,{label,file:folder+file}]));
+    window.letterModules=window.letterModules || {};
+    window.letterModules[id]={
+      ...editor,previewFormat:'print',
+      get defaultEmailBody(){return editor.defaultEmailBody;},
+      definition:{code,shortName:name,almaLetter:name,chunks:['shell','real-template-file'],templateFile},
+      previewSamples,
+      getAllowedPreviewSamples(){return Object.keys(previewSamples);},
+      getPreviewSampleLabel(key){const sample=previewSamples[key];return sample?{text:sample.label,ariaLabel:'Preview '+sample.label+' XML'}:null;},
+      validateState(state){return editor.validateMessage(state);},
+      buildPreviewSafeXsl(source){
+        const existing=new Set(Array.from(source.matchAll(/<xsl:template\b[^>]*\bname\s*=\s*["']([^"']+)["']/g),match=>match[1]));
+        const missing=previewTemplates.filter(template=>!existing.has(template.match(/name="([^"]+)"/)[1])).join('');
+        return source.replace(/<xsl:(?:include|import)\b[^>]*\/\>\s*/g,'').replace(/(<xsl:(?:stylesheet|transform)\b[^>]*>)/,(_,opening)=>opening+missing);
+      }
+    };
+    return window.letterModules[id];
+  }
+  window.EmailEditor = { create, formatXsl, cleanNamespaces, registerSavedLetter };
 }());
