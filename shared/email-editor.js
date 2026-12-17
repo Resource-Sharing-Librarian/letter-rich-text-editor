@@ -2649,7 +2649,7 @@
           continue;
         }
         const tag=documentMode?node.localName:({b:'strong',i:'em',font:'span',center:'div'})[node.localName] || node.localName;
-        if (!allowedTags.has(tag) && !(documentMode && ['b','i','font','center'].includes(tag))) continue;
+        if (!allowedTags.has(tag) && !(documentMode && ['b','i','font','center','h1','h2','h3','h4','h5','h6','hr','pre','blockquote','dl','dt','dd','caption','colgroup','col','section','article','header','footer','main','address','small','big','code','q','cite','abbr'].includes(tag))) continue;
         const element = document.createElement(tag);
         for (const attribute of node.attributes) setPreviewAttribute(element,attribute.name,attributeValue(attribute.value,context,scope));
         if(!documentMode && node.localName==='font'){if(fontSizes[node.getAttribute('size')])element.style.fontSize=fontSizes[node.getAttribute('size')];if(node.getAttribute('color'))element.style.color=node.getAttribute('color');}

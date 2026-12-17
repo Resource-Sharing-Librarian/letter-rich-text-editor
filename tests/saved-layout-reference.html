@@ -1,0 +1,21 @@
+<!doctype html><meta charset="utf-8"><title>Native saved letter references</title>
+<h1>Native saved letter references</h1><p id="status">Loading…</p>
+<select id="sample" aria-label="Reference sample"></select>
+<iframe id="reference" title="Native XSLT reference" sandbox="allow-same-origin" style="display:block;border:0"></iframe>
+<iframe id="helpers" src="/index.html" title="Shared preview resource stand-ins" hidden></iframe>
+<script>
+(async()=>{
+ const {cases}=await(await fetch('/saved-layout-data.json')).json(),helpers=document.querySelector('#helpers'),select=document.querySelector('#sample'),frame=document.querySelector('#reference');
+ while(!helpers.contentWindow.activateLetterPrintStyles)await new Promise(r=>setTimeout(r,50));
+ for(const item of cases){const option=document.createElement('option');option.value=item.key;option.textContent=item.key;select.append(option);}
+ async function render(){
+  const item=cases.find(c=>c.key===select.value),doc=new DOMParser().parseFromString(item.html,'text/html'),win=helpers.contentWindow;
+  win.cleanPreviewPlaceholderLabels(doc);win.replacePreviewBarcodeImages(doc,{preserveLayout:true});
+  doc.querySelectorAll('meta[http-equiv]').forEach(n=>n.remove());doc.head.insertAdjacentHTML('afterbegin','<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src data: https: http:">');
+  frame.style.width='739.2px';frame.style.height='2000px';
+  frame.onload=()=>{const settings=win.activateLetterPrintStyles(frame.contentDocument,true);frame.style.width=settings.contentWidth+'px';document.querySelector('#status').textContent='Ready: '+item.key;};
+  frame.srcdoc=doc.documentElement.outerHTML;
+ }
+ select.onchange=render;render();
+})();
+</script>
