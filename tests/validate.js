@@ -19,7 +19,7 @@ for (const id of ids) {
   vm.runInContext(read(`letters/${id}/letter-module.js`),context);
   const module = context.window.letterModules[id];
   assert.equal(module.previewFormat,'email');
-  assert.deepEqual(Array.from(module.stateFields),['emailBody']);
+  assert.deepEqual(Array.from(module.stateFields),id==='document-delivery-notification-letter' ? ['emailBody','deliverySignIn'] : ['emailBody']);
   for (const hook of ['composeQuestions','initializeQuestions','handleFormSubmit','prepareEditorAssets','getUnchangedTemplate','applyTemplateReplacements']) assert.equal(typeof module[hook], 'function', `Missing shared editor hook: ${hook}`);
   const sources = [module.definition.templateFile, ...Object.values(module.previewSamples).map(sample=>sample.file)];
   for (const file of sources) {
@@ -27,6 +27,7 @@ for (const id of ids) {
     assert(fs.existsSync(path.join(root,file)),`Missing source: ${file}`);
   }
   const questions = module.composeQuestions(read(`letters/${id}/questions.html`),read('shared/email-editor.html'));
+  assert.equal(questions.includes('data-delivery-method required'),id==='document-delivery-notification-letter');
   assert(questions.includes('data-email-editor-step='));
   assert(module.requiresSourceUpload ? questions.includes('data-email-source-file="xsl"') && questions.includes('data-email-source-file="xml"') : id==='document-delivery-notification-letter' ? questions.includes('data-email-toolbar-upload="xsl"') && questions.includes('data-email-toolbar-upload="xml"') : questions.includes('Do you want to use existing XSL and XML?'));
   assert(!/name="(?:loginMethod|downloadLinkText|departmentEmail)"/.test(questions),'Only the shared source setup is used');

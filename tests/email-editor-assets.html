@@ -6,7 +6,11 @@
   let count = 0;
   const assert = (condition, message) => { if (!condition) throw new Error(message); count++; };
   try {
-    for (const file of ['../shared/email-editor.js','../letters/document-delivery-notification-letter/letter-module.js']) await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src=file+'?v='+Date.now();script.onload=resolve;script.onerror=reject;document.head.append(script);});
+    const loadScript = file => new Promise((resolve,reject)=>{const script=document.createElement('script');script.src=file+'?v='+Date.now();script.onload=resolve;script.onerror=reject;document.head.append(script);});
+    const deliveryId='document-delivery-notification-letter';
+    const deliveryScript='../letters/'+deliveryId+'/letter-module.js';
+    await loadScript('../shared/email-editor.js');
+    await loadScript(deliveryScript);
     const template = await (await fetch('../shared/email-editor.html',{cache:'no-store'})).text();
     const xsl = '<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:variable name="enabled" select="notification_data/enabled"/><xsl:template match="/"><html><body><xsl:call-template name="head"/><div class="messageBody"><p>First letter text</p><p>Title: <xsl:value-of select="notification_data/title"/></p><xsl:if test="$enabled = \'yes\'"><p>Available today</p></xsl:if><xsl:for-each select="notification_data/items/item"><p><xsl:value-of select="name"/></p></xsl:for-each></div><xsl:call-template name="lastFooter"/></body></html></xsl:template></xsl:stylesheet>';
     const xml = '<notification_data><general_data><letter_name>First notice</letter_name></general_data><organization_unit><name>Example Library</name></organization_unit><title>First book</title><isbn/><enabled>yes</enabled><items><item><name>Copy A</name></item><item><name>Copy B</name></item></items></notification_data>';
@@ -110,23 +114,38 @@
     const metadataMarkup = curated.renderEmailBody(JSON.stringify([{token:'title'}]), {});
     assert(!metadataMarkup.includes('<xsl:text>Title') && metadataMarkup.includes('select="notification_data/title"'), 'Metadata inserts compile only the XML value and no caption');
     assert(firstPane.querySelector('.email-label-token').textContent.endsWith(' Label'), 'Separate Alma labels keep their Label suffix');
-    const delivery = window.letterModules['document-delivery-notification-letter'];
-    await delivery.prepareEditorAssets({templateFile:delivery.definition.templateFile,sampleFile:Object.values(delivery.previewSamples)[0].file,loadText:async file => (await fetch(new URL(file, new URL('../',location.href)),{cache:'no-store'})).text()});
-    const startingSource=await (await fetch(new URL(delivery.definition.templateFile,new URL('../',location.href)),{cache:'no-store'})).text();
-    assert(delivery.defaultEmailBody.includes('Your request for a digital version of the following material has been completed.') && delivery.defaultEmailBody.includes('Delete all but the one your campus uses'),'The user-authored message is the starting default');
+    const starter=window.letterModules[deliveryId];
+    const readAsset=async file => (await fetch(new URL(file,new URL('../',location.href)),{cache:'no-store'})).text();
+    const starterAssets={templateFile:starter.definition.templateFile,sampleFile:Object.values(starter.previewSamples)[0].file,loadText:readAsset};
+    await starter.prepareEditorAssets(starterAssets);
+    const startingSource=await readAsset(starterAssets.templateFile);
+    assert(starter.defaultEmailBody.includes('Your request for a digital version of the following material has been completed.') && !starter.defaultEmailBody.includes('Delete all but the one your campus uses'),'The starter keeps the original message without the link deletion note');
     const startingMount=document.createElement('form');
-    startingMount.innerHTML=delivery.composeQuestions('<template data-letter-questions><div data-email-editor></div></template>',template).replace('<template data-letter-questions>','').replace('</template>','');document.body.append(startingMount);delivery.initializeQuestions(startingMount);
-    const startingPane=startingMount.querySelector('.email-message-editor');delivery.handleFormSubmit();
+    const questions=document.createElement('template');
+    questions.innerHTML=starter.composeQuestions(await readAsset('./letters/'+deliveryId+'/questions.html'),template);
+    startingMount.append(questions.content.querySelector('[data-letter-questions]').content);
+    document.body.append(startingMount);
+    starter.initializeQuestions(startingMount);
+    const startingPane=startingMount.querySelector('.email-message-editor');
+    const method=startingMount.querySelector('[data-delivery-method]');
+    const starterState=()=>({deliverySignIn:method.value,emailBody:startingMount.querySelector('[name="emailBody"]').value});
+    assert(method.required && !method.value && starter.validateState(starterState()).fields.includes('deliverySignIn'),'Document Delivery needs a sign-in method with no preselection');
+    assert(startingMount.querySelector('[data-delivery-tools] [data-email-add-condition="if"]') && !startingMount.querySelector('.email-advanced-conditions'),'The beginner tools offer just the simple condition builder');
     assert(startingPane.querySelector('[data-email-token="patron-first-name"]') && startingPane.querySelector('[data-email-token="patron-last-name"]'),'The starting default imports separate editable patron-name bubbles');
     assert(startingPane.querySelectorAll('[data-email-edit-condition-operator]').length===3 && Array.from(startingPane.querySelectorAll('[data-email-edit-condition-operator]')).every(select=>select.value==='notEmpty'),'The three starting metadata conditions import as editable not-empty rules');
-    assert(['local','saml','cas'].every(method=>startingPane.querySelector('[data-email-token="download-link-'+method+'"] .email-link-display-text')?.value==='View Digital Item'),'The three starting download links retain their named bubbles and editable captions');
+    assert(startingPane.querySelectorAll('[data-email-token^="download-link"]').length===1 && startingPane.querySelector('[data-email-token="download-link"] .email-link-display-text')?.value==='View Digital Item','The starter has one editable download link');
     assert(startingPane.querySelectorAll('[data-email-token="department-email"]').length===2,'Both starting Email placeholders import as editable bubbles');
     startingPane.dispatchEvent(new Event('input',{bubbles:true}));
-    assert(delivery.applyTemplateReplacements(startingSource,{emailBody:startingMount.querySelector('[name="emailBody"]').value})===startingSource,'An untouched user-authored default exports its original XSL exactly');
+    for (const choice of ['local','saml','cas']) {
+      method.value=choice;
+      const selectedCode=starter.applyTemplateReplacements(startingSource,starterState());
+      const paths=new Set(selectedCode.match(/download_url_(?:local|saml|cas)\b/g));
+      assert(!starter.validateState(starterState()) && paths.size===1 && paths.has('download_url_'+choice) && !selectedCode.includes('Delete all but the one your campus uses'),'The starter exports only the chosen '+choice+' download URL');
+    }
     const startingEmail=startingPane.querySelector('[data-email-address-input]');
     assert(startingEmail.value==='' && startingEmail.placeholder==='(Add Email Here)' && startingEmail.closest('[data-email-token]').firstChild.textContent==='Email','Email bubbles start with an address placeholder and the short Email label');
     startingEmail.value='ill@example.edu';startingEmail.dispatchEvent(new Event('input',{bubbles:true}));
-    const filledEmailCode=delivery.applyTemplateReplacements(startingSource,{emailBody:startingMount.querySelector('[name="emailBody"]').value});
+    const filledEmailCode=starter.applyTemplateReplacements(startingSource,starterState());
     assert(filledEmailCode.includes('href="mailto:ill@example.edu">ill@example.edu</a>') && !filledEmailCode.includes('notification_data/organization_unit/email/email'),'Entering an email address changes both the visible address and mail link without XML lookup');
     assert(startingPane.querySelectorAll('[data-email-address-input]')[1].value==='','Each Email bubble can be edited independently');
     startingMount.querySelector('[data-email-command="undo"]').click();
@@ -134,8 +153,25 @@
     startingMount.querySelector('[data-email-command="redo"]').click();
     assert(startingPane.querySelector('[data-email-address-input]').value==='ill@example.edu','Redo restores the typed email address');
 
-    delivery.resetQuestions({restoreSources:true});startingMount.remove();
-    // Retain the extensive original-Alma import regressions independently of the new starting message.
+    starter.applySessionSources(filledEmailCode, '');
+    method.value = 'local';
+    const reopened = starter.applyTemplateReplacements(starter.getSessionTemplate(), starterState());
+    assert(reopened.includes('download_url_local') && !reopened.includes('download_url_cas') && reopened.includes('ill@example.edu'),
+      'Reopening generated XSL uses the new sign-in choice without losing email edits');
+    starter.resetQuestions({restoreSources:true});startingMount.remove();
+    // Exercise the full editor on the original source in a separate module instance.
+    const createEditor=window.EmailEditor.create;
+    let delivery;
+    try {
+      window.EmailEditor.create=options=>createEditor({...options,beginnerMode:false,prepareStarter:undefined});
+      await loadScript(deliveryScript);
+      delivery=window.letterModules[deliveryId];
+    } finally {
+      window.EmailEditor.create=createEditor;
+      window.letterModules[deliveryId]=starter;
+    }
+    await delivery.prepareEditorAssets(starterAssets);
+    assert(delivery.applyTemplateReplacements(startingSource,{emailBody:delivery.defaultEmailBody})===startingSource,'The full editor preserves the unmodified original source exactly');
     await delivery.prepareEditorAssets({templateFile:delivery.definition.templateFile,sampleFile:Object.values(delivery.previewSamples)[0].file,loadText:async file => (await fetch(new URL(file===delivery.definition.templateFile?'./letters/document-delivery-notification-letter/alma-default.xsl':file,new URL('../',location.href)),{cache:'no-store'})).text()});
     assert(delivery.defaultEmailBody.includes('"label":"your_request"') && delivery.defaultEmailBody.includes('"label":"sincerely"'), 'Document Delivery defaults must import the original Alma labels from its base XSL');
     assert(!delivery.defaultEmailBody.includes('Your request for a digital version of the following material has been completed.'), 'The old custom message must not replace the restored base XSL');
@@ -516,9 +552,14 @@
     assert(!sourceUndo.defaultPrevented,'Undo inside source textareas retains normal text-field behavior');
     keyboardGroup.querySelector('[data-email-clear-message]').click();
     keyboardCaret(keyboardPane,'start');
-    keyboardGroup.querySelector('[data-email-metadata-field]').value='title';keyboardGroup.querySelector('[data-email-metadata-field]').dispatchEvent(new Event('change',{bubbles:true}));keyboardGroup.querySelector('[data-email-insert-selected]').click();
-    keyboardGroup.querySelector('[data-email-metadata-field]').value='title';keyboardGroup.querySelector('[data-email-metadata-field]').dispatchEvent(new Event('change',{bubbles:true}));keyboardGroup.querySelector('[data-email-insert-selected]').click();
-    assert(keyboardPane.querySelectorAll('[data-email-token="title"]').length===2 && !keyboardCode().includes('<xsl:text>'), 'Consecutive variable inserts add bubbles without automatic space text');
+    // The full editor lists XML fields by their discovered keys.
+    const titlePicker = keyboardGroup.querySelector('[data-email-metadata-field]');
+    for (let i = 0; i < 2; i++) {
+      titlePicker.value='xml-notification_data-title';
+      titlePicker.dispatchEvent(new Event('change',{bubbles:true}));
+      keyboardGroup.querySelector('[data-email-insert-selected]').click();
+    }
+    assert(keyboardPane.querySelectorAll('[data-email-token="xml-notification_data-title"]').length===2 && !keyboardCode().includes('<xsl:text>'), 'Consecutive variable inserts add bubbles without automatic space text');
     keyboardGroup.querySelector('[data-email-insert="department-email"]').click();
     assert(keyboardPane.querySelector('[data-email-token="department-email"]') && !keyboardGroup.querySelector('[name="emailBody"]').value.includes('\\u00a0'), 'Link inserts also add no trailing spacer');
     document.execCommand('insertText',false,' ');keyboardPane.dispatchEvent(new Event('input',{bubbles:true}));

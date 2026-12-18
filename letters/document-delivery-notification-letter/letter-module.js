@@ -46,8 +46,86 @@
   <div class="letter-footer" style="background:#444444; box-sizing:border-box; color:#ffffff; font-size:18px; font-weight:bold; margin-top:14px; padding:10px 12px; text-align:center; width:100%;"><xsl:value-of select="notification_data/organization_unit/name"/></div>
 </xsl:template>`;
 
+  const signInMethods = ['local', 'saml', 'cas'];
+
+  // Scope the choice to Alma's sign-in rows. A no-authentication delivery,
+  // other URLs and unrelated custom conditions have their own rules.
+  function signInRow(markup) {
+    if (!markup?.startsWith('<xsl:if ')) return null;
+    const method = markup.match(/^<xsl:if [^>]*\btest="notification_data\/download_url_(local|saml|cas)\s*!=\s*''"/)?.[1];
+    return method && markup.includes('@@for_' + method + '_users@@') ? method : null;
+  }
+
+  function selectSignInRows(xsl, {deliverySignIn}) {
+    if (!xsl || !signInMethods.includes(deliverySignIn) || !xsl.includes('@@for_')) return xsl;
+    const xml = new DOMParser().parseFromString(xsl, 'application/xml');
+    const ns = 'http://www.w3.org/1999/XSL/Transform';
+    const serializer = new XMLSerializer();
+    let changed = false;
+    for (const node of Array.from(xml.getElementsByTagNameNS(ns, 'if'))) {
+      const method = signInRow(serializer.serializeToString(node));
+      if (method && method !== deliverySignIn) {
+        node.remove();
+        changed = true;
+      }
+    }
+    // The introduction and maximum-views notice use the same three-way test.
+    const anySignIn = /\(\(notification_data\/download_url_local\s*!=\s*''\s*\)\s*or\s*\(notification_data\/download_url_saml\s*!=\s*''\s*\)\s*or\s*\(notification_data\/download_url_cas\s*!=\s*''\s*\)\)/g;
+    for (const node of xml.querySelectorAll('[test]')) {
+      const test = node.getAttribute('test');
+      const selected = test.replace(anySignIn, "(notification_data/download_url_" + deliverySignIn + " != '')");
+      if (test !== selected) {
+        node.setAttribute('test', selected);
+        changed = true;
+      }
+    }
+    return changed ? serializer.serializeToString(xml) : xsl;
+  }
+
+  // Preserve the original files. The starter's setup note is replaced by the
+  // sign-in question, and Alma supplies the library name for the signature.
+  function prepareStarter(nodes) {
+    return nodes.map(node => {
+      if (node.tag !== 'p') return node;
+      const children = node.children;
+      if (children.length === 4 && signInMethods.every((method, i) =>
+        children[i].token === 'download-link-' + method)
+        && children[3].children?.[0]?.text === '(Delete all but the one your campus uses, along with this note)') {
+        return {tag:'p', children:[{token:'download-link', linkText:children[0].linkText}]};
+      }
+      if (children.at(-1)?.text === '(Library Name)') {
+        return {tag:'p', children:[...children.slice(0, -1), {token:'xml-notification_data-organization_unit-name'}]};
+      }
+      return node;
+    });
+  }
   const editor = window.EmailEditor.create({
     letterId: 'document-delivery-notification-letter', metadataTokens, miscTokens,
+    beginnerMode:true, prepareStarter,
+    prepareUpload(nodes) {
+      // A saved letter can be reopened at a different campus. Bind a single
+      // generated download link to the new choice, keeping its edited caption.
+      const links = [];
+      function collect(items) {
+        for (const item of items) {
+          if (/^download-link-(local|saml|cas)$/.test(item.token)) links.push(item);
+          if (item.tag && item.children) collect(item.children);
+        }
+      }
+      collect(nodes);
+      if (links.length === 1) links[0].token = 'download-link';
+      if (links.length === 3 && nodes.some(node => node.children?.[3]?.children?.[0]?.text?.startsWith('(Delete all but'))) return prepareStarter(nodes);
+      return nodes;
+    },
+    isSourceVisible(markup, state) {
+      const method = signInRow(markup);
+      return !method || !state.deliverySignIn || method === state.deliverySignIn;
+    },
+    fieldNames: {
+      'xml-notification_data-user_for_printing-first_name': 'Patron First Name',
+      'xml-notification_data-user_for_printing-last_name': 'Patron Last Name',
+      'xml-notification_data-organization_unit-name': 'Library Name'
+    },
     toolbarSourceUploads:true,
     defaultTemplateFile, previewIncludeTemplates,
     almaDefaultTemplateFile:'./letters/document-delivery-notification-letter/alma-default.xsl',
@@ -123,8 +201,8 @@
       return null;
     },
     renderLinkToken(token, state, displayText) {
-      const method = token === 'download-link' ? state.loginMethod : token.replace('download-link-', '');
-      if (!['local', 'saml', 'cas'].includes(method)) return {markup: '', condition: 'false()', dynamic: false};
+      const method = token === 'download-link' ? state.deliverySignIn ?? state.loginMethod : token.replace('download-link-', '');
+      if (!signInMethods.includes(method)) return {markup: '', condition: 'false()', dynamic: false};
       const path = `notification_data/download_url_${method}`;
       const label = escapeXml(String(displayText ?? state.downloadLinkText ?? 'View Digital Item').trim());
       return {handlesLinkText:true, markup: `<a><xsl:attribute name="href"><xsl:value-of select="${path}"/></xsl:attribute><xsl:text>${label}</xsl:text></a>`, condition: `normalize-space(${path}) != ''`, dynamic: true};
@@ -134,8 +212,17 @@
   window.letterModules = window.letterModules || {};
   window.letterModules['document-delivery-notification-letter'] = {
     ...editor,
+    beginnerMode:true,
+    stateFields: [...editor.stateFields, 'deliverySignIn'],
     get defaultEmailBody() { return editor.defaultEmailBody; },
-    getUnchangedTemplate(state) { return editor.getUnchangedTemplate(state); },
+    getUnchangedTemplate(state) { return selectSignInRows(editor.getUnchangedTemplate(state), state); },
+    syncQuestions(state) {
+      editor.syncQuestions(state);
+      if (state.letterType === 'document-delivery-notification-letter') editor.setEditorContext(state);
+    },
+    onFieldChange(name, {getValue}) {
+      if (name === 'deliverySignIn') editor.setEditorContext({deliverySignIn:getValue(name)});
+    },
     definition: {
       code: 'G',
       shortName: 'Document Delivery Notification Letter',
@@ -153,15 +240,17 @@
       return ['document-delivery-notification'];
     },
     validateState(state) {
+      if (!signInMethods.includes(state.deliverySignIn ?? state.loginMethod)) {
+        return {fields:['deliverySignIn'], message:'Choose the sign-in method your library uses for downloads.'};
+      }
       return editor.validateMessage(state);
     },
     applyTemplateReplacements(templateText, state) {
-      if (templateText === editor.getUnchangedTemplate(state)) return templateText;
-      if (!state.emailBody) return templateText;
-      if (editor.getSessionTemplate() && !editor.isUsingAlmaDefault()) return editor.applyEmailBodyToTemplate(templateText, state);
+      if (templateText === editor.getUnchangedTemplate(state) || !state.emailBody) return selectSignInRows(templateText, state);
+      if (editor.getSessionTemplate() && !editor.isUsingAlmaDefault()) return selectSignInRows(editor.applyEmailBodyToTemplate(templateText, state), state);
       templateText = templateText.replace(/^[ \t]*<xsl:call-template name="senderReceiver"\s*\/>[ \t]*\r?\n(?:[ \t]*<!-- SenderReceiver\.xsl -->[ \t]*\r?\n)?/gm, '');
 
-      if (typeof DOMParser !== 'undefined') return editor.applyEmailBodyToTemplate(templateText, state);
+      if (typeof DOMParser !== 'undefined') return selectSignInRows(editor.applyEmailBodyToTemplate(templateText, state), state);
       const body = /<div class="messageArea">[\s\S]*?(?=\s*<xsl:call-template name="lastFooter")/;
       if (!body.test(templateText)) throw new Error('Email message area was not found.');
       return editor.applyTemplateRegions(templateText.replace(body, () => `<div class="messageArea"><div class="messageBody">${renderEmailBody(state.emailBody, state)}</div></div>`), state);

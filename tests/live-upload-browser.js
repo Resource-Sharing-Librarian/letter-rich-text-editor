@@ -107,8 +107,10 @@
     const delivery=form.querySelector('[data-email-editor-step="document-delivery-notification-letter"]');
     assert(!delivery.hidden && delivery.textContent.includes('Your request for a digital version'),'Document Delivery still opens its own default after using the upload workspace');
     assert(selector.options[1].value==='upload-xsl-xml','Upload XSL and XML is the first letter choice');
-    assert(!form.querySelector('[data-email-source-question][data-letter-question="document-delivery-notification-letter"]'),'Document Delivery has no second question');
-    assert(submit.textContent==='Generate XSL','Document Delivery is immediately ready to generate');
+    assert(!form.querySelector('[data-email-source-question][data-letter-question="document-delivery-notification-letter"]'),'Document Delivery has no source setup question');
+    const signIn=form.querySelector('[data-delivery-method]');
+    assert(submit.textContent==='Preview letter' && signIn.required && signIn.value==='','Document Delivery requires a sign-in choice for preview');
+    signIn.value='saml';signIn.dispatchEvent(new Event('change',{bubbles:true}));
     const deliveryModule=window.letterModules['document-delivery-notification-letter'];
     const deliveryPane=delivery.querySelector('.email-message-editor'), deliveryGroup=delivery.querySelector('fieldset');
     const actions=delivery.querySelector('.email-message-actions');
@@ -127,7 +129,9 @@
     await toolbarFile('xsl',source);
     assert(!delivery.hidden && deliveryPane.textContent.includes('Uploaded message') && deliveryModule.getSessionTemplate()===source,'Toolbar XSL upload loads its message without a setup form');
     submit.click();await wait(()=>code.textContent===addEditorAttribution(source) && preview.getAttribute('aria-busy')==='false','Document Delivery uploaded output did not finish');
-    assert(preview.textContent.includes('Toolbar title'),'The toolbar-uploaded XSL previews with the toolbar-uploaded XML');
+    assert(preview.querySelector('.letter-document-frame').contentDocument.body.textContent.includes('Toolbar title'),'The toolbar-uploaded XSL previews with the toolbar-uploaded XML');
+    document.querySelector('#delivery-back-to-edit').click();
+    assert(signIn.value==='saml','The sign-in choice survives toolbar uploads and preview');
     const validBody=deliveryGroup.querySelector('[name="emailBody"]').value;
     await toolbarFile('xsl','<broken>');
     assert(!actions.querySelector('[data-email-toolbar-upload-error]').hidden && deliveryModule.getSessionTemplate()===source && deliveryGroup.querySelector('[name="emailBody"]').value===validBody,'Invalid toolbar XSL leaves the message and sources intact');

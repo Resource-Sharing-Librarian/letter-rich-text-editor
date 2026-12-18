@@ -62,8 +62,8 @@
       if (!submit) return;
       if (active) {
         submit.dataset.emailSubmitOwner = options.letterId;
-        submit.textContent = ready ? 'Generate XSL' : 'Submit';
-        submit.setAttribute('aria-label', ready ? 'Generate customized XSL' : 'Submit source choice');
+        submit.textContent = options.beginnerMode ? 'Preview letter' : ready ? 'Generate XSL' : 'Submit';
+        submit.setAttribute('aria-label', options.beginnerMode ? 'Preview letter' : ready ? 'Generate customized XSL' : 'Submit source choice');
       } else if (submit.dataset.emailSubmitOwner === options.letterId) {
         delete submit.dataset.emailSubmitOwner;
         submit.textContent = 'Submit';
@@ -111,6 +111,19 @@
     }
 
     function validateMessage(state) {
+      if (options.beginnerMode && emailEditor) {
+        for (const rule of emailEditor.querySelectorAll('.delivery-condition:not([hidden]) > .email-condition-heading')) {
+          const field = rule.querySelector('[data-email-edit-condition-field]');
+          const value = rule.querySelector('[data-email-edit-condition-value]');
+          const target = !field.value ? field : !value.hidden && !value.value.trim() ? value : null;
+          if (!target) continue;
+          const message = target === field ? 'Choose a field for this condition.' : 'Enter a value to compare with this field.';
+          const error = rule.querySelector('[role="alert"]');
+          error.textContent = message;
+          error.hidden = false;
+          return {fields:['incompleteCondition'], message};
+        }
+      }
       return hasBodyContent(parseBody(state.emailBody)) ? null : {fields:['emailBody'], message:'Enter the text of your email message.'};
     }
 
@@ -467,6 +480,9 @@
     for (const [key, field] of Object.entries(metadataTokens)) tokenLabels[key] = field.label;
     if (!Object.hasOwn(options, 'defaultEmailBody')) defaultEmailBody = importDefaultBody(sourceTemplate);
     if (!Object.hasOwn(options, 'defaultEmailBody')) unchangedBodies.set(sourceTemplate, new Set([defaultEmailBody]));
+    // A guided starter may differ from the file it came from. Only the original
+    // body may use the fast path that exports the source stylesheet verbatim.
+    if (options.prepareStarter) defaultEmailBody = JSON.stringify(options.prepareStarter(parseBody(defaultEmailBody)));
     originalAssets = {xsl: sourceTemplate, xml: sampleXml, body: defaultEmailBody, metadata: {...metadataTokens}, xmlKeys: availableMetadataKeys, fragments: new Map(sourceFragments)};
     const almaXsl=options.almaDefaultTemplateFile ? await loadText(options.almaDefaultTemplateFile) : sourceTemplate;
     const almaBody=almaXsl===sourceTemplate && !Object.hasOwn(options,'defaultEmailBody') ? defaultEmailBody : importDefaultBody(almaXsl);
@@ -492,9 +508,13 @@
     const fields = discoverFields(resolvedXml);
     if (!fields || !Object.keys(fields).length) throw new Error('Enter valid sample XML. Your current sources have not changed.');
     const previousFragments = new Map(sourceFragments);
-    let body;
+    let body, importedBody;
     preserveBody = preserveBody && !xslChanged;
-    try { body = preserveBody ? defaultEmailBody : nextXsl ? importDefaultBody(resolvedXsl) : originalAssets.body; }
+    try {
+      importedBody = preserveBody ? defaultEmailBody : nextXsl ? importDefaultBody(resolvedXsl) : originalAssets.body;
+      body = !preserveBody && nextXsl && options.prepareUpload
+        ? JSON.stringify(options.prepareUpload(parseBody(importedBody))) : importedBody;
+    }
     catch (error) { sourceFragments.clear(); previousFragments.forEach((value,key) => sourceFragments.set(key,value)); throw error; }
     if (!nextXsl && !preserveBody) { sourceFragments.clear(); originalAssets.fragments.forEach((value,key) => sourceFragments.set(key,value)); }
     const ruleFields={};
@@ -507,7 +527,7 @@
     sourceTemplate = resolvedXsl;
     sampleXml = resolvedXml;
     defaultEmailBody = body;
-    if (!unchangedBodies.has(sourceTemplate)) unchangedBodies.set(sourceTemplate, new Set([body]));
+    if (!unchangedBodies.has(sourceTemplate)) unchangedBodies.set(sourceTemplate, new Set([importedBody]));
     if (!nextXml || options.requireUploadedSources) Object.keys(metadataTokens).forEach(key => { delete metadataTokens[key]; });
     Object.assign(metadataTokens, originalAssets.metadata, nextXml ? discoverFields(resolvedXml,true) : {}, ruleFields);
     availableMetadataKeys = nextXml ? Object.keys(fields) : originalAssets.xmlKeys;
@@ -559,8 +579,38 @@
   }
 
   function metadataKeys(){return Array.from(new Set([...(availableMetadataKeys || Object.keys(metadataTokens)),...Object.keys(metadataTokens).filter(key=>metadataTokens[key].userHelper)]));}
+  function fieldCaption(key) {
+    return options.fieldNames?.[key] || metadataTokens[key]?.label || tokenLabels[key];
+  }
+  function beginnerFields(keys) {
+    const remaining = new Map(keys.map(key => [metadataTokens[key].paths[0], key]));
+    const frequent = [];
+    for (const key of [...Object.keys(options.fieldNames || {}), ...configuredRecommendations]) {
+      if (metadataTokens[key] && remaining.delete(fieldPath(metadataTokens[key]))) frequent.push(key);
+    }
+    const others = [...remaining.values()].sort((a,b) => fieldCaption(a).localeCompare(fieldCaption(b)));
+    return {frequent, others};
+  }
+  function beginnerFieldOptions() {
+    const {frequent, others} = beginnerFields(metadataKeys());
+    function optgroup(title, keys, includeSource) {
+      if (!keys.length) return '';
+      const rows = keys.map(key => {
+        const parent = metadataTokens[key].paths[0].split('/').at(-2);
+        const context = includeSource && parent && parent !== 'notification_data' ? ' · ' + readable(parent) : '';
+        return '<option value="' + escapeAttribute(key) + '">' + escapeText(fieldCaption(key) + context) + '</option>';
+      });
+      return '<optgroup label="' + title + '">' + rows.join('') + '</optgroup>';
+    }
+    return '<option value="">Choose a field</option>' + optgroup('Frequently used', frequent, false) + optgroup('Other fields', others, true);
+  }
   function matchingMetadata(query = '', keys = metadataKeys()) {
-    const matches = keys.filter(key => (metadataTokens[key].label + ' ' + metadataTokens[key].paths.join(' ')).toLowerCase().includes(query.toLowerCase()));
+    const matchesQuery = key => (fieldCaption(key) + ' ' + metadataTokens[key].paths.join(' ')).toLowerCase().includes(query.toLowerCase());
+    if (options.beginnerMode) {
+      const {frequent, others} = beginnerFields(keys);
+      return [...frequent, ...others].filter(matchesQuery);
+    }
+    const matches = keys.filter(matchesQuery);
     matches.sort((left,right) => (metadataTokens[left].label + metadataTokens[left].paths[0]).localeCompare(metadataTokens[right].label + metadataTokens[right].paths[0]));
     return matches;
   }
@@ -576,7 +626,7 @@
     return matches.map(key => {
       const field = metadataTokens[key];
       return '<div class="email-variable-result" role="option" aria-selected="false" id="' + escapeAttribute(options.letterId + '--variable-' + key) + '" data-email-variable-option="' + escapeAttribute(key) + '">'
-        + '<span class="email-variable-name">' + escapeText(field.label) + '</span><span aria-hidden="true"> - </span>'
+        + '<span class="email-variable-name">' + escapeText(fieldCaption(key)) + '</span><span aria-hidden="true"> - </span>'
         + '<span class="email-variable-example">Example: ' + escapeText(sampleValue(field.paths) || '(empty)') + '</span><span aria-hidden="true"> - </span>'
         + '<span class="email-variable-path">' + escapeText(fieldPath(field)) + '</span></div>';
     }).join('');
@@ -794,17 +844,22 @@
     return node.condition ? conditionSource(node.condition) : sourceFragments.get(node.section);
   }
   function conditionTools() {
+    if (options.beginnerMode) return '<p>Show a section only when a field meets a rule. You can also write what to show otherwise.</p>'
+      + '<button type="button" data-email-add-condition="if">+ Add a condition</button>';
     return '<h3 class="email-tools-heading">Insert condition</h3><p>Insert a blank section, then fill in its bubbles in the document.</p>'
       + '<div class="email-condition-controls"><button type="button" data-email-add-condition="if">Insert IF condition</button><button type="button" data-email-add-condition="choose">Insert Choose / Otherwise</button></div>'
       + '<details class="email-advanced-conditions"><summary>Advanced Conditions</summary><div class="email-condition-controls"><button type="button" data-email-add-condition="visual">Insert complex condition</button><button type="button" data-email-add-condition="helper">Define helper value</button><button type="button" data-email-add-condition="computed">Insert calculated value</button><button type="button" data-email-add-condition="image">Insert dynamic image / barcode</button><button type="button" data-email-add-condition="block">Define reusable block</button><button type="button" data-email-add-condition="call">Insert reusable block</button><button type="button" data-email-add-condition="spacer">Insert blank line</button><button type="button" data-email-add-condition="repeat">Insert Repeat / For Each</button><button type="button" data-email-add-condition="xpath">Insert XPath condition</button></div></details>';
   }
 
   function metadataTools() {
-    return '<h3 class="email-tools-heading">Insert Variables</h3>'
-      + '<div class="email-all-metadata"><label>Search variables<input type="search" data-email-field-search aria-label="Search variables" placeholder="Search name or XML path"></label>'
+    const search = options.beginnerMode
+      ? '<div class="email-all-metadata"><input type="search" data-email-field-search aria-label="Find a field" placeholder="Search fields, e.g. title">'
+      : '<h3 class="email-tools-heading">Insert Variables</h3><div class="email-all-metadata"><label>Search variables<input type="search" data-email-field-search aria-label="Search variables" placeholder="Search name or XML path"></label>';
+    return search
       + '<select size="8" hidden tabindex="-1" aria-hidden="true" data-email-metadata-field>' + metadataOptions() + '</select>'
       + '<div class="email-variable-results" data-email-variable-results role="listbox" tabindex="0" aria-label="Matching variables">' + metadataResults() + '</div>'
-      + '<button type="button" data-email-insert-selected disabled>Insert selected variable</button></div>';
+      + '<button type="button" data-email-insert-selected disabled>Insert selected variable</button>'
+      + (options.beginnerMode ? '<label class="delivery-path-toggle"><input type="checkbox"> Show XML paths</label>' : '') + '</div>';
   }
 
   function templateOmissions(value) {
@@ -1103,12 +1158,44 @@
     return regions;
   }
 
+  function setupBeginnerTools(group, tools) {
+    const sidebar = group.querySelector('.email-editor-inserts');
+    if (window.matchMedia('(max-width: 930px)').matches) tools.querySelector('.delivery-info').open = false;
+    const place = (target, selector) => tools.querySelector(target).append(...sidebar.querySelectorAll(selector));
+    place('[data-fields]', '.email-metadata-tools');
+    place('[data-conditions]', '.email-condition-tools');
+    place('[data-links]', '[data-email-insert="department-email"], [data-email-insert="custom-link"], [data-email-insert="hosted-image"], [data-email-insert="alma-logo"]');
+    place('[data-barcodes]', '.email-barcode-tools button');
+    place('[data-dates]', '.email-date-tools button');
+    sidebar.replaceChildren(tools);
+    tools.hidden = false;
+    group.querySelector('legend + p').textContent = 'Edit the message directly. Use the letter tools to add fields, links and simple conditions.';
+    const actions = group.querySelector('.email-message-actions');
+    const menu = document.createElement('details');
+    menu.className = 'delivery-options';
+    menu.innerHTML = '<summary>Letter options</summary>';
+    menu.append(actions);
+    group.querySelector('.email-editor-toolbar').append(menu);
+    actions.querySelector('[data-email-alma-default]').textContent = 'Restore Alma default';
+    actions.querySelector('[data-email-clear-message]').textContent = 'Clear message';
+    actions.addEventListener('click', event => {
+      if (event.target.matches('[data-email-alma-default], [data-email-clear-message]')) menu.open = false;
+    });
+    document.addEventListener('click', event => {
+      if (!menu.contains(event.target)) menu.open = false;
+    });
+    menu.addEventListener('keydown', event => {
+      if (event.key === 'Escape') { menu.open = false; menu.querySelector('summary').focus(); }
+    });
+  }
+
   function initializeQuestions(mount, helpers = {}) {
     initializeSourceStep(mount);
     const editor = mount.querySelector?.(`[data-letter-question="${options.letterId}"] .email-message-editor`);
     if (!editor) return;
     emailEditor = editor;
     const group = editor.closest('fieldset');
+    if (options.beginnerMode) setupBeginnerTools(group, mount.querySelector('[data-delivery-tools]'));
     function refreshDateExamples() {
       for (const node of group.querySelectorAll('[data-email-insert], .email-date-token')) {
         const token = node.dataset.emailInsert || node.dataset.emailToken;
@@ -1159,10 +1246,17 @@
       if (!row || !group.contains(row)) return;
       group.querySelector('[data-email-metadata-field]').value = row.dataset.emailVariableOption;
       syncVariableSelection();
+      if (options.beginnerMode) {
+        group.querySelector('[data-email-insert-selected]').click();
+        return;
+      }
       group.querySelector('[data-email-variable-results]').focus();
     });
     group.addEventListener('input', event => {
-      if (event.target.matches('[data-email-field-search]')) filterVariables(event.target.value);
+      if (event.target.matches('[data-email-field-search]')) {
+        filterVariables(event.target.value);
+        if (options.beginnerMode) group.querySelector('[data-email-variable-results]').scrollTop = 0;
+      }
     });
     group.addEventListener('keydown', event => {
       if (event.isComposing) return;
@@ -1194,7 +1288,7 @@
     group.addEventListener('change', event => {
       if (event.target.matches('[data-email-metadata-field]')) syncVariableSelection();
     });
-    group.addEventListener('mousedown', event => { if (event.target.closest('[data-email-insert], [data-email-insert-selected], [data-email-variable-option]')) event.preventDefault(); });
+    group.addEventListener('mousedown', event => { if (event.target.closest('[data-email-insert], [data-email-insert-selected], [data-email-variable-option], [data-insert-label]')) event.preventDefault(); });
     let savedRange = null;
     let history = [];
     let historyIndex = -1;
@@ -1455,7 +1549,194 @@
       return wrapper;
     }
 
+    // A single visual rule can represent either IF or one WHEN with OTHERWISE.
+    // Keep the imported branch identities until the user changes the rule.
+    const simpleRules = {notEmpty:'has a value',empty:'is empty',equals:'equals',notEquals:'does not equal',contains:'contains',notContains:'does not contain'};
+    const simpleSections = new WeakMap();
+    function simpleRuleFor(node) {
+      const source = sectionSource(node);
+      const choice = source.sectionTag === 'choose';
+      if (choice && (node.children.length !== 2 || sectionSource(node.children[0])?.sectionTag !== 'when' || sectionSource(node.children[1])?.sectionTag !== 'otherwise')) return null;
+      if (!choice && source.sectionTag !== 'if') return null;
+      const primary = choice ? node.children[0] : node;
+      let rule = primary.condition || primary.ruleCondition || sectionSource(primary).editableCondition;
+      if (rule?.not?.operator === 'contains') rule = {...rule.not, operator:'notContains'};
+      if (!rule || (rule.field !== '' && !metadataTokens[rule.field]) || metadataTokens[rule.field]?.paths[0].startsWith('$')) return null;
+      if (['equalsExactly','notEqualsExactly'].includes(rule.operator)) {
+        const equal = rule.operator === 'equalsExactly';
+        rule = {...rule, raw:true, operator:rule.value === '' ? (equal ? 'empty' : 'notEmpty') : (equal ? 'equals' : 'notEquals')};
+      }
+      if (!Object.hasOwn(simpleRules, rule.operator)) return null;
+      return {rule, primary, alternative:choice ? node.children[1] : null};
+    }
+
+    function deliveryRemoveButton(section, label) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'delivery-section-remove';
+      button.dataset.emailRemoveCondition = '';
+      button.setAttribute('aria-label', label);
+      button.title = label + ' and its contents. Undo restores it.';
+      button.innerHTML = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 4l8 8M4 12l8-8"/></svg>';
+      button.addEventListener('click', () => {
+        clearAtomicSelection();
+        const caret = document.createRange();
+        const host = section.parentElement;
+        caret.setStartBefore(section);
+        section.remove();
+        if (!host.childNodes.length) {
+          const paragraph = document.createElement('p');
+          paragraph.append(document.createElement('br'));
+          host.append(paragraph);
+          caret.selectNodeContents(paragraph);
+        }
+        caret.collapse(true);
+        placeCaret(caret);
+        sync();
+      });
+      return button;
+    }
+
+    function protectedBlock(node, source) {
+      const block = document.createElement('section');
+      block.className = 'email-condition-section delivery-protected-block';
+      block.contentEditable = 'false';
+      block.tabIndex = 0;
+      block.hidden = source.hidden || !isSourceVisible(source.markup, editorContext);
+      // Export the entire original fragment, including nested rules and loops.
+      block.dataset.emailTool = JSON.stringify(node.section ? {source:node.section} : node);
+      const heading = document.createElement('div');
+      heading.className = 'email-condition-heading';
+      heading.dataset.emailConditionChrome = '';
+      heading.innerHTML = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="3" y="7" width="10" height="8" rx="2"/><path d="M5 7V5a3 3 0 0 1 6 0v2M8 10v2"/></svg>';
+      const label = document.createElement('strong');
+      const name = node.blockCall?.name || node.helper?.name;
+      label.textContent = name ? readable(name.replace(/([a-z])([A-Z])/g,'$1 $2')) : source.label.replace(/^(Condition|Template): /,'');
+      const note = document.createElement('span');
+      note.textContent = 'Managed by the original letter template';
+      heading.append(label, note, deliveryRemoveButton(block, 'Remove protected section'));
+      block.setAttribute('role','group');
+      block.setAttribute('aria-label',label.textContent);
+      block.append(heading);
+      return block;
+    }
+
+    function makeSimpleSection(node, layoutMode) {
+      const model = simpleRuleFor(node);
+      if (!model) return protectedBlock(node, sectionSource(node));
+      const {rule,primary,alternative} = model;
+      const section = document.createElement('section');
+      section.className = 'email-condition-section delivery-condition';
+      section.contentEditable = 'false';
+      section.tabIndex = 0;
+      section.setAttribute('role','group');
+      if (node.section) {
+        section.dataset.emailSection = node.section;
+        section.hidden = !isSourceVisible(sectionSource(node).markup, editorContext);
+      }
+      const heading = document.createElement('div');
+      heading.className = 'email-condition-heading';
+      heading.dataset.emailConditionChrome = '';
+      heading.innerHTML = '<div class="delivery-rule"><strong>Show this section when</strong>'
+        + '<select aria-label="Condition variable" data-email-edit-condition-field></select>'
+        + '<select aria-label="Condition rule" data-email-edit-condition-operator></select>'
+        + '<input type="text" aria-label="Condition comparison value" data-email-edit-condition-value placeholder="Value" hidden></div>'
+        + '<button type="button" data-email-add-alternative>+ Add alternative text</button>'
+        + '<span class="email-condition-edit-error" role="alert" hidden></span>';
+      heading.append(deliveryRemoveButton(section, 'Remove condition'));
+      const variable = heading.querySelector('[data-email-edit-condition-field]');
+      const operator = heading.querySelector('[data-email-edit-condition-operator]');
+      const value = heading.querySelector('[data-email-edit-condition-value]');
+      const add = heading.querySelector('[data-email-add-alternative]');
+      const error = heading.querySelector('[role="alert"]');
+      variable.innerHTML = beginnerFieldOptions();
+      variable.value = rule.field;
+      if (rule.field && !variable.value) variable.add(new Option(metadataTokens[rule.field].label,rule.field,false,true));
+      for (const [key,label] of Object.entries(simpleRules)) operator.add(new Option(label,key));
+      operator.value = rule.operator;
+      value.value = rule.value || '';
+      function content(children, label) {
+        const area = document.createElement('div');
+        area.className = 'email-condition-body';
+        area.contentEditable = 'true';
+        area.setAttribute('role','textbox');
+        area.setAttribute('aria-label',label);
+        area.setAttribute('aria-multiline','true');
+        area.append(makeNodes(children,layoutMode));
+        return area;
+      }
+      const body = content(primary.children, 'Text to show when the rule matches');
+      body.dataset.emailSectionBody = '';
+      section.append(heading,body);
+      let other = null;
+      let current = rule;
+      let changed = false;
+      function refresh(event) {
+        if (event) {
+          event.stopPropagation();
+          changed = true;
+          delete section.dataset.emailSection;
+          current = {field:variable.value,operator:operator.value,value:value.value};
+        }
+        if (!section.dataset.emailSection) section.dataset.emailCondition = JSON.stringify(current);
+        value.hidden = unaryConditionRules.includes(current.operator);
+        section.setAttribute('aria-label','Show this section when ' + variable.selectedOptions[0].textContent + ' ' + simpleRules[current.operator]);
+        const issue = conditionIssue(current);
+        error.textContent = issue;
+        error.hidden = !event || !issue;
+        if (event) sync();
+      }
+      heading.addEventListener('input',refresh);
+      heading.addEventListener('change',refresh);
+      heading.addEventListener('keydown',event => {
+        if (event.key === 'Enter' && event.target === value) {event.preventDefault(); body.focus();}
+      });
+      refresh();
+      function addAlternative(children) {
+        add.hidden = true;
+        const bar = document.createElement('div');
+        bar.className = 'delivery-alternative';
+        bar.dataset.emailConditionChrome = '';
+        bar.innerHTML = '<strong>Otherwise, show</strong><button type="button" data-email-remove-alternative>Remove alternative</button>';
+        other = content(children, 'Alternative text');
+        other.dataset.emailAlternativeBody = '';
+        section.append(bar,other);
+        bar.querySelector('button').addEventListener('click',() => {
+          bar.remove();
+          other.remove();
+          other = null;
+          add.hidden = false;
+          body.focus();
+          sync();
+        });
+      }
+      if (alternative) addAlternative(alternative.children);
+      add.addEventListener('click',() => {
+        addAlternative([{tag:'p',children:[{tag:'br'}]}]);
+        const caret = document.createRange();
+        caret.selectNodeContents(other.firstChild);
+        caret.collapse(true);
+        placeCaret(caret);
+        sync();
+      });
+      // Reuse the editor's normal IF and CHOOSE models for preview, export and undo.
+      simpleSections.set(section, () => {
+        const children = readNodes(body);
+        if (!changed && node.section && Boolean(other) === Boolean(alternative)) {
+          if (!alternative) return {...node,children};
+          return {...node,children:[{...primary,children},{...alternative,children:readNodes(other)}]};
+        }
+        if (!other) return {condition:current,children};
+        return {branch:'choose', children:[
+          {branch:'when',ruleCondition:current,children},
+          {branch:'otherwise',children:readNodes(other)}
+        ]};
+      });
+      return section;
+    }
+
     function makeSection(node, layoutMode, onEdit = null) {
+      if (options.beginnerMode) return makeSimpleSection(node,layoutMode);
       const source = sectionSource(node);
       const section = document.createElement('section');
       section.className = 'email-condition-section';
@@ -1832,6 +2113,10 @@
         if (sourceFragments.has(node.source)) {
           const chip = document.createElement('span');
           const source = sourceFragments.get(node.source);
+          if (options.beginnerMode && ['template','section'].includes(source.kind)) {
+            fragment.append(protectedBlock(node,source));
+            continue;
+          }
           chip.className = source.kind === 'metadata' || source.kind === 'link' ? 'email-detail-token' : 'email-source-token';
           if (source.kind === 'link') chip.classList.add('email-imported-link');
           chip.dataset.emailSource = node.source;
@@ -1879,7 +2164,7 @@
           chip.dataset.emailToken = node.token;
           chip.contentEditable = 'false';
           chip.tabIndex=0;
-          chip.textContent = tokenLabels[node.token];
+          chip.textContent = options.beginnerMode ? fieldCaption(node.token) : tokenLabels[node.token];
           if (Object.hasOwn(dateTokens,node.token)) {
             chip.textContent = dateTokenCaption(node.token);
             chip.classList.add('email-date-token');
@@ -1951,6 +2236,7 @@
       return Array.from(parent.childNodes).flatMap(node => {
         if (node.nodeType === 3) return splitAlmaLabels(node.nodeValue);
         if (node.nodeType !== 1) return [];
+        if (allowTokens && simpleSections.has(node)) return [simpleSections.get(node)()];
         if(node.dataset.emailEmptyCellPlaceholder && !node.style.cssText && node.childNodes.length===1 && node.firstChild.nodeName==='BR' && node.parentElement?.querySelectorAll(':scope > p').length===1)return [];
         if (node.dataset.emailLayoutParagraph && !node.style.cssText && node.parentElement?.querySelectorAll(':scope > p').length === 1) return readNodes(node, allowTokens);
         if(node.dataset.emailTool){try{return allowTokens?[JSON.parse(node.dataset.emailTool)]:[];}catch(_){return [];}}
@@ -2351,7 +2637,7 @@
     group.addEventListener('click', event => {
       const insertButton=event.target.closest('[data-email-add-condition]');
       if (!insertButton) return;
-      const condition = {field:'',operator:'',value:''};
+      const condition = {field:'',operator:options.beginnerMode ? 'notEmpty' : '',value:''};
       const blank=()=>[{tag:'p',children:[{tag:'br'}]}];
       const kind=insertButton.dataset.emailAddCondition;
       if(kind==='spacer'){insertFragment(makeNodes(blank()));return;}
@@ -2378,14 +2664,15 @@
     });
     group.querySelector('[data-email-font-size]').addEventListener('change', event => runCommand('fontSize', event.target.value));
     group.addEventListener('click', event => {
-      const button = event.target.closest('[data-email-insert], [data-email-insert-selected]');
+      const button = event.target.closest('[data-email-insert], [data-email-insert-selected], [data-insert-label]');
       if (!button || !group.contains(button)) return;
       const token = button.hasAttribute('data-email-insert-selected') ? group.querySelector('[data-email-metadata-field]').value : button.dataset.emailInsert;
-      if (!Object.hasOwn(tokenLabels, token)) return;
+      const label = button.dataset.insertLabel;
+      if (!Object.hasOwn(tokenLabels, token) && !isAlmaLabel(label)) return;
       focusSelection();
       const selection = window.getSelection();
       const range = selection.getRangeAt(0);
-      const fragment = makeNodes([{ token }]);
+      const fragment = makeNodes([label ? {label} : {token}]);
       const end = fragment.lastChild;
       range.deleteContents();
       range.insertNode(fragment);
@@ -2434,6 +2721,17 @@
     });
     const sourceQuestion = mount.querySelector(`[data-email-source-question][data-letter-question="${options.letterId}"]`);
     function showRegions(source) {
+      if (options.beginnerMode) {
+        const labels = new Set(splitAlmaLabels(source + '\n' + almaDefaultAssets.xsl).map(node => node.label).filter(Boolean));
+        const buttons = [...labels].sort().map(label => {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.dataset.insertLabel = label;
+          button.textContent = almaLabelCaption(label);
+          return button;
+        });
+        group.querySelector('[data-delivery-labels]').replaceChildren(...buttons);
+      }
       const regions = detectTemplateRegions(source);
       for (const region of ['header','footer']) group.querySelector(`[data-email-template-region="${region}"]`).hidden = !regions[region] || omittedRegions[region];
     }
@@ -2800,7 +3098,14 @@
         syncSourceStep(selectedSourceLetter());
       }
     },
-    getValidationTarget(name) { return name === 'emailBody' ? emailEditor : null; },
+    getValidationTarget(name) {
+      if (name === 'incompleteCondition') {
+        const rule = emailEditor.querySelector('.delivery-condition:not([hidden]) > .email-condition-heading:has([role="alert"]:not([hidden]))');
+        const field = rule?.querySelector('[data-email-edit-condition-field]');
+        return field?.value ? rule.querySelector('[data-email-edit-condition-value]') : field;
+      }
+      return name === 'emailBody' ? emailEditor : null;
+    },
     get defaultEmailBody() { return defaultEmailBody; },
     getUnchangedTemplate,
     prepareEditorAssets,

@@ -1,4 +1,50 @@
 <template data-letter-questions>
+  <label class="field delivery-method" data-letter-question="document-delivery-notification-letter">
+    <span>Sign-in method for downloads <small>Required</small></span>
+    <select name="deliverySignIn" data-delivery-method required>
+      <option value="" selected>Choose a sign-in method</option>
+      <option value="local">Local/LDAP</option>
+      <option value="saml">SAML</option>
+      <option value="cas">CAS</option>
+    </select>
+  </label>
+  <aside data-delivery-tools aria-label="Letter tools" hidden>
+    <details class="delivery-info" name="delivery-insert" open>
+      <summary>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4H5v16h3M16 4h3v16h-3M9 12h6m-3-3v6"/></svg>
+        Insert information
+      </summary>
+      <p>Click in your letter, then choose a field. The examples come from a sample request.</p>
+      <div data-fields></div>
+      <details class="delivery-extra"><summary>Today’s date</summary><div data-dates></div></details>
+    </details>
+    <details class="delivery-visibility" name="delivery-insert">
+      <summary>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h6v14h5M9 7h11m-3-3 3 3-3 3M14 16l3 3-3 3"/></svg>
+        Show or hide content
+      </summary>
+      <div data-conditions></div>
+    </details>
+    <details class="delivery-labels" name="delivery-insert">
+      <summary>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h9l9 9-8 8-10-10z"/><circle cx="8" cy="8.5" r="1.2"/></svg>
+        Insert Alma labels
+      </summary>
+      <p>Alma fills these in using the wording in your library’s Labels table.</p>
+      <div data-delivery-labels></div>
+    </details>
+    <details class="delivery-links" name="delivery-insert">
+      <summary>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 15l6-6M8.5 10l-3 3a4 4 0 0 0 5.5 5.8l3-3M10 8l3-3a4 4 0 0 1 5.8 5.5l-3 3"/></svg>
+        Insert links &amp; images
+      </summary>
+      <p>The download link uses the sign-in method you choose above.</p>
+      <div data-links>
+        <button type="button" data-email-insert="download-link">Download link</button>
+      </div>
+      <details class="delivery-extra"><summary>Barcodes</summary><div data-barcodes></div></details>
+    </details>
+  </aside>
   <div data-email-editor></div>
 </template>
 

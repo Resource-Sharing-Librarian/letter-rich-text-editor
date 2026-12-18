@@ -1,0 +1,177 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Document Delivery beginner checks</title>
+<h1>Document Delivery beginner checks</h1>
+<pre id="results">Loading…</pre>
+<iframe id="app" src="../index.html?letter=document-delivery-notification-letter"
+  title="Editor under test" aria-hidden="true" style="width:100%;height:800px"></iframe>
+<script>
+(async () => {
+  const output = document.querySelector('#results'), frame = document.querySelector('#app');
+  const checks = [];
+  function check(ok, label) {
+    if (!ok) throw new Error(label);
+    checks.push(label);
+    output.textContent = label;
+  }
+  async function wait(test, label) {
+    const end = Date.now() + 30000;
+    while (!test()) {
+      if (Date.now() >= end) throw new Error(label);
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
+  }
+  try {
+    const id = 'document-delivery-notification-letter';
+    await wait(() => frame.contentDocument?.body?.classList.contains('delivery-beginner'), 'Direct link did not open the editor');
+    const doc = frame.contentDocument, win = frame.contentWindow;
+    const find = selector => doc.querySelector(selector);
+    const visible = node => !!node?.getClientRects().length;
+    const event = type => new win.Event(type, {bubbles:true});
+    const change = (control, value) => { control.value = value; control.dispatchEvent(event('change')); };
+    const letter = find('[name="letterType"]'), step = find('[data-email-editor-step="'+id+'"]');
+    const editor = step.querySelector('.email-message-editor');
+    check(letter.value === id && visible(editor), 'Direct link opens Document Delivery ready to edit');
+    check(!visible(find('#xsl-preview')) && !visible(step.querySelector('.email-advanced-conditions')),
+      'Advanced tools and code stay out of the writing view');
+
+    const method = find('select[data-delivery-method][name="deliverySignIn"]');
+    check(visible(method) && method.required && method.value === '' && method.validity.valueMissing
+      && [...method.options].map(option => option.value).join(',') === ',local,saml,cas',
+      'Document Delivery requires an explicit choice of Local/LDAP, SAML or CAS');
+    find('#submit-button').click();
+    check(visible(editor) && !doc.body.classList.contains('delivery-previewing')
+      && !find('#xsl-preview').textContent.trim() && find('#copy-xsl-button').disabled,
+      'An empty sign-in choice blocks preview and export');
+    const deletionNote = /Delete all but the one your campus uses/i;
+    check(!deletionNote.test(editor.textContent), 'The editor does not ask users to delete spare download links');
+    const downloadButtons = step.querySelectorAll('[data-email-insert^="download-link"]');
+    check(downloadButtons.length === 1 && downloadButtons[0].dataset.emailInsert === 'download-link',
+      'One download insert follows the chosen sign-in method');
+    change(method, 'local');
+    await preview('local');
+    find('#delivery-back-to-edit').click();
+    check(visible(editor) && method.value === 'local', 'The unedited starter keeps its sign-in choice after preview');
+    change(method, 'saml');
+
+    const wording = 'Contact us with questions.';
+    const paragraph = doc.createElement('p');
+    paragraph.textContent = wording;
+    editor.append(paragraph);
+    editor.focus();
+    const range = doc.createRange();
+    range.selectNodeContents(editor);
+    range.collapse(false);
+    win.getSelection().removeAllRanges();
+    win.getSelection().addRange(range);
+    editor.dispatchEvent(event('input'));
+    const search = step.querySelector('[data-email-field-search]');
+    search.closest('details').open = true;
+    search.focus();
+    search.value = 'chapter title';
+    search.dispatchEvent(event('input'));
+    const enter = new win.KeyboardEvent('keydown', {key:'Enter', bubbles:true, cancelable:true});
+    search.dispatchEvent(enter);
+    const match = step.querySelector('[data-email-variable-option]');
+    check(enter.defaultPrevented && visible(editor) && visible(match) && /chapter title/i.test(match.textContent),
+      'Enter searches fields without submitting the letter');
+    match.click();
+    check(/chapter title/i.test(paragraph.textContent), 'Clicking the result inserts the requested field at the caret');
+    const sections = () => [...editor.querySelectorAll('.email-condition-section')];
+    const existing = sections();
+    const addCondition = step.querySelector('[data-email-add-condition="if"]');
+    if (!addCondition.closest('details').open) addCondition.closest('details').querySelector('summary').click();
+    check(visible(addCondition), 'The show or hide section offers a visual condition');
+    check(!step.querySelector('.delivery-info').open, 'Opening the condition tools folds the field list away');
+    addCondition.click();
+    const inserted = () => sections().find(node => !existing.includes(node));
+    check(visible(inserted()), 'Adds a new condition at the cursor');
+    const control = name => inserted().querySelector('[data-email-'+name+']');
+    find('#submit-button').click();
+    check(visible(editor) && doc.activeElement === control('edit-condition-field'),
+      'An unfinished condition takes the user back to its field before preview');
+    function setField(name) {
+      const field = control('edit-condition-field');
+      const option = [...field.options].find(item => item.textContent.trim().startsWith(name));
+      if (!option) throw new Error('Missing field ' + name);
+      change(field, option.value);
+    }
+    const fill = (area, text) => { area.textContent = text; area.dispatchEvent(event('input')); };
+    setField('Chapter Title');
+    change(control('edit-condition-operator'), 'notEmpty');
+    const yes = 'The field is filled.', no = 'The field is missing.';
+    fill(control('section-body'), yes);
+    control('add-alternative').click();
+    fill(control('alternative-body'), no);
+
+    async function preview(expectedMethod) {
+      check(method.value === expectedMethod, 'Sign-in choice stays set to ' + expectedMethod + ' while editing');
+      const old = find('.letter-document-frame');
+      find('#submit-button').click();
+      await wait(() => find('#rendered-preview[aria-busy="false"] .letter-document-frame[data-preview-ready="true"]')
+        && find('.letter-document-frame') !== old, 'No fresh preview appeared');
+      const body = find('.letter-document-frame').contentDocument.body;
+      const text = body.innerText.replace(/\s+/g, ' ');
+      const code = find('#xsl-preview').textContent;
+      const parsed = new DOMParser().parseFromString(code, 'application/xml');
+      check(!parsed.querySelector('parsererror') && parsed.documentElement.localName === 'stylesheet'
+        && !/Show this section when|Add alternative text|data-email-/.test(code), 'Valid XSL excludes the editing controls');
+      const paths = new Set(code.match(/download_url_(?:local|saml|cas)\b/g));
+      const links = [...body.querySelectorAll('a[href]')].filter(link => link.textContent.trim() === 'View Digital Item');
+      check(paths.size === 1 && paths.has('download_url_' + expectedMethod)
+        && links.length === 1 && new URL(links[0].href).searchParams.get('auth')?.toLowerCase() === expectedMethod,
+        'Only the selected ' + expectedMethod + ' link appears in the generated XSL and sample email');
+      check(!deletionNote.test(code) && !deletionNote.test(text), 'The spare-link instruction stays out of the letter');
+      return {text, code};
+    }
+    function back() {
+      find('#delivery-back-to-edit').click();
+      check(visible(editor) && editor.textContent.includes(wording), 'Returning to edit keeps the draft');
+    }
+    let result = await preview('saml');
+    check(visible(find('#copy-xsl-button')) && !find('#copy-xsl-button').disabled && !visible(find('#xsl-preview')),
+      'Ready to copy from preview without exposing the code');
+    check(result.text.includes('Thor Odinson') && result.text.includes("The Witch's Heart")
+      && result.text.includes(wording), 'Preview combines sample values with the new wording');
+    check(result.text.includes(no) && !result.text.includes(yes) && result.code.includes(yes) && result.code.includes(no),
+      'Empty chapter title shows only the alternative while keeping both branches in XSL');
+    back();
+    change(method, 'cas');
+    setField('Journal Title');
+    result = await preview('cas');
+    check(result.text.includes(yes) && !result.text.includes(no), 'Populated journal title shows only the matching branch');
+    back();
+    control('remove-condition').click();
+    result = await preview('cas');
+    check(!result.code.includes(yes) && !result.code.includes(no) && !result.text.includes(yes)
+      && result.text.includes(wording), 'Removing a condition drops both branches and keeps adjacent text');
+    back();
+    for (const width of [390, 820, 1024]) {
+      frame.style.width = width + 'px';
+      check(doc.documentElement.scrollWidth <= doc.documentElement.clientWidth, 'No horizontal scrolling at ' + width + 'px');
+    }
+    frame.style.width = '100%';
+    step.querySelector('[data-email-alma-default]').click();
+    check(visible(editor) && editor.innerText.includes('For Cas Users Label') && !editor.innerText.includes('For Local Users Label'),
+      'Restoring Alma keeps the chosen method and hides other sign-in rows');
+    change(method, 'saml');
+    check(editor.innerText.includes('For Saml Users Label') && !editor.innerText.includes('For Cas Users Label'),
+      'Changing the method updates the restored letter in place');
+    find('#submit-button').click();
+    await wait(() => find('#rendered-preview[aria-busy="false"] .letter-document-frame[data-preview-ready="true"]'), 'No Alma preview');
+    const restored = find('#xsl-preview').textContent;
+    check(restored.includes('download_url_saml') && !/download_url_(local|cas)/.test(restored)
+      && restored.includes('notification_data/terms_of_use') && restored.includes('@@borrowing_terms@@'),
+      'Restored template exports one login method and retains other Alma conditions');
+    find('#delivery-back-to-edit').click();
+    change(letter, 'analytics-letter');
+    check(!visible(method) && !method.required, 'The download sign-in choice is specific to Document Delivery');
+    check(!doc.body.classList.contains('delivery-beginner')
+      && visible(find('[data-letter-question="analytics-letter"] [data-email-use-sources]'))
+      && !visible(find('[data-email-editor-step="analytics-letter"]')), 'Analytics still opens with its regular setup question');
+    output.textContent = JSON.stringify({passed:true, checks:checks.length}, null, 2);
+  } catch (error) {
+    output.textContent = JSON.stringify({passed:false, checks:checks.length, error:error.message, stack:error.stack}, null, 2);
+  }
+})();
+</script>

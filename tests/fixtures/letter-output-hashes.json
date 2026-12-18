@@ -8,6 +8,7 @@
         "letterType": "document-delivery-notification-letter",
         "metadataOptions": [],
         "additionalPreventSpecificPodNames": [],
+        "deliverySignIn": "",
         "emailBody": ""
       },
       "expected": {
@@ -22,6 +23,7 @@
         "letterType": "document-delivery-notification-letter",
         "metadataOptions": [],
         "additionalPreventSpecificPodNames": [],
+        "deliverySignIn": "saml",
         "emailBody": ""
       },
       "expected": {
@@ -36,6 +38,7 @@
         "letterType": "document-delivery-notification-letter",
         "metadataOptions": [],
         "additionalPreventSpecificPodNames": [],
+        "deliverySignIn": "cas",
         "emailBody": ""
       },
       "expected": {
@@ -50,7 +53,8 @@
         "letterType": "document-delivery-notification-letter",
         "metadataOptions": [],
         "additionalPreventSpecificPodNames": [],
-        "emailBody": "[{\"tag\":\"p\",\"children\":[{\"tag\":\"strong\",\"children\":[{\"text\":\"Your document is ready & available.\"}]},{\"text\":\" \"},{\"token\":\"item-title\"}]},{\"tag\":\"ul\",\"children\":[{\"tag\":\"li\",\"children\":[{\"token\":\"download-link-local\",\"linkText\":\"View Digital Item\"}]}]},{\"tag\":\"p\",\"children\":[{\"tag\":\"a\",\"href\":\"https://example.edu/help\",\"children\":[{\"text\":\"Help\"}]},{\"text\":\" or email \"},{\"tag\":\"a\",\"href\":\"mailto:ill@example.edu\",\"children\":[{\"text\":\"ill@example.edu\"}]}]}]"
+        "deliverySignIn": "local",
+        "emailBody": "[{\"tag\":\"p\",\"children\":[{\"tag\":\"strong\",\"children\":[{\"text\":\"Your document is ready & available.\"}]},{\"text\":\" \"},{\"token\":\"item-title\"}]},{\"tag\":\"ul\",\"children\":[{\"tag\":\"li\",\"children\":[{\"token\":\"download-link\",\"linkText\":\"View Digital Item\"}]}]},{\"tag\":\"p\",\"children\":[{\"tag\":\"a\",\"href\":\"https://example.edu/help\",\"children\":[{\"text\":\"Help\"}]},{\"text\":\" or email \"},{\"tag\":\"a\",\"href\":\"mailto:ill@example.edu\",\"children\":[{\"text\":\"ill@example.edu\"}]}]}]"
       },
       "expected": {
         "xsl": "ce30290d800e78b174c46777693ded5cfc7c8af342f808794a233728e2a42103",
@@ -64,7 +68,8 @@
         "letterType": "document-delivery-notification-letter",
         "metadataOptions": [],
         "additionalPreventSpecificPodNames": [],
-        "emailBody": "[{\"tag\":\"p\",\"children\":[{\"tag\":\"strong\",\"children\":[{\"text\":\"Your document is ready & available.\"}]},{\"text\":\" \"},{\"token\":\"item-title\"}]},{\"tag\":\"ul\",\"children\":[{\"tag\":\"li\",\"children\":[{\"token\":\"download-link-saml\",\"linkText\":\"View Digital Item\"}]}]},{\"tag\":\"p\",\"children\":[{\"tag\":\"a\",\"href\":\"https://example.edu/help\",\"children\":[{\"text\":\"Help\"}]},{\"text\":\" or email \"},{\"tag\":\"a\",\"href\":\"mailto:ill@example.edu\",\"children\":[{\"text\":\"ill@example.edu\"}]}]}]"
+        "deliverySignIn": "saml",
+        "emailBody": "[{\"tag\":\"p\",\"children\":[{\"tag\":\"strong\",\"children\":[{\"text\":\"Your document is ready & available.\"}]},{\"text\":\" \"},{\"token\":\"item-title\"}]},{\"tag\":\"ul\",\"children\":[{\"tag\":\"li\",\"children\":[{\"token\":\"download-link\",\"linkText\":\"View Digital Item\"}]}]},{\"tag\":\"p\",\"children\":[{\"tag\":\"a\",\"href\":\"https://example.edu/help\",\"children\":[{\"text\":\"Help\"}]},{\"text\":\" or email \"},{\"tag\":\"a\",\"href\":\"mailto:ill@example.edu\",\"children\":[{\"text\":\"ill@example.edu\"}]}]}]"
       },
       "expected": {
         "xsl": "0904e58247c0f8ecc4f2a3460187256ae1649433171dfa5dd58b04bd43c7e3d7",
@@ -78,7 +83,8 @@
         "letterType": "document-delivery-notification-letter",
         "metadataOptions": [],
         "additionalPreventSpecificPodNames": [],
-        "emailBody": "[{\"tag\":\"p\",\"children\":[{\"tag\":\"strong\",\"children\":[{\"text\":\"Your document is ready & available.\"}]},{\"text\":\" \"},{\"token\":\"item-title\"}]},{\"tag\":\"ul\",\"children\":[{\"tag\":\"li\",\"children\":[{\"token\":\"download-link-cas\",\"linkText\":\"View Digital Item\"}]}]},{\"tag\":\"p\",\"children\":[{\"tag\":\"a\",\"href\":\"https://example.edu/help\",\"children\":[{\"text\":\"Help\"}]},{\"text\":\" or email \"},{\"tag\":\"a\",\"href\":\"mailto:ill@example.edu\",\"children\":[{\"text\":\"ill@example.edu\"}]}]}]"
+        "deliverySignIn": "cas",
+        "emailBody": "[{\"tag\":\"p\",\"children\":[{\"tag\":\"strong\",\"children\":[{\"text\":\"Your document is ready & available.\"}]},{\"text\":\" \"},{\"token\":\"item-title\"}]},{\"tag\":\"ul\",\"children\":[{\"tag\":\"li\",\"children\":[{\"token\":\"download-link\",\"linkText\":\"View Digital Item\"}]}]},{\"tag\":\"p\",\"children\":[{\"tag\":\"a\",\"href\":\"https://example.edu/help\",\"children\":[{\"text\":\"Help\"}]},{\"text\":\" or email \"},{\"tag\":\"a\",\"href\":\"mailto:ill@example.edu\",\"children\":[{\"text\":\"ill@example.edu\"}]}]}]"
       },
       "expected": {
         "xsl": "481ae8b20ad3e12a8498ff0b1990f3e5fa7ebb7e5dd4cae2c21914f6e8782981",
@@ -92,6 +98,7 @@
         "letterType": "document-delivery-notification-letter",
         "metadataOptions": [],
         "additionalPreventSpecificPodNames": [],
+        "deliverySignIn": "local",
         "emailBody": "[{\"tag\":\"p\",\"children\":[{\"text\":\"Hello \"},{\"token\":\"patron-first-name\"},{\"text\":\" \"},{\"token\":\"patron-last-name\"},{\"text\":\",\"}]},{\"tag\":\"p\",\"children\":[{\"text\":\"Your request for a digital version of the following material has been completed.\"}]},{\"tag\":\"p\",\"children\":[{\"token\":\"journal-title\"}]},{\"tag\":\"p\",\"children\":[{\"token\":\"item-title\"}]},{\"tag\":\"p\",\"children\":[{\"token\":\"author\"}]},{\"tag\":\"p\",\"children\":[{\"token\":\"chapter-title\"}]},{\"tag\":\"p\",\"children\":[{\"token\":\"chapter-author\"}]},{\"tag\":\"p\",\"children\":[{\"text\":\"To download the resource: \"},{\"token\":\"download-link-local\",\"linkText\":\"View Digital Item\"}]},{\"tag\":\"p\",\"children\":[{\"text\":\"If you have any questions or problems with the document, please email \"},{\"tag\":\"a\",\"href\":\"mailto:ill@example.edu\",\"children\":[{\"text\":\"ill@example.edu\"}]},{\"text\":\".\"}]},{\"tag\":\"p\",\"children\":[{\"text\":\"Thank you\"}]}]"
       },
       "expected": {
@@ -106,6 +113,7 @@
         "letterType": "document-delivery-notification-letter",
         "metadataOptions": [],
         "additionalPreventSpecificPodNames": [],
+        "deliverySignIn": "local",
         "emailBody": "[{\"tag\":\"p\",\"children\":[{\"text\":\"Before metadata.\"}]},{\"tag\":\"p\",\"children\":[{\"tag\":\"strong\",\"children\":[{\"token\":\"item-title\"}]},{\"text\":\" \"}]},{\"tag\":\"p\",\"children\":[{\"tag\":\"strong\",\"children\":[{\"token\":\"author\"}]},{\"text\":\" \"}]},{\"tag\":\"p\",\"children\":[{\"tag\":\"strong\",\"children\":[{\"token\":\"journal-title\"}]},{\"text\":\" \"}]},{\"tag\":\"p\",\"children\":[{\"tag\":\"strong\",\"children\":[{\"token\":\"year\"}]},{\"text\":\" \"}]},{\"tag\":\"p\",\"children\":[{\"tag\":\"strong\",\"children\":[{\"token\":\"volume\"}]},{\"text\":\" \"}]},{\"tag\":\"p\",\"children\":[{\"tag\":\"strong\",\"children\":[{\"token\":\"issue\"}]},{\"text\":\" \"}]},{\"tag\":\"p\",\"children\":[{\"tag\":\"strong\",\"children\":[{\"token\":\"pages\"}]},{\"text\":\" \"}]},{\"tag\":\"p\",\"children\":[{\"tag\":\"strong\",\"children\":[{\"token\":\"chapter-title\"}]},{\"text\":\" \"}]},{\"tag\":\"p\",\"children\":[{\"tag\":\"strong\",\"children\":[{\"token\":\"chapter-author\"}]},{\"text\":\" \"}]},{\"tag\":\"p\",\"children\":[{\"tag\":\"strong\",\"children\":[{\"token\":\"publisher\"}]},{\"text\":\" \"}]},{\"tag\":\"p\",\"children\":[{\"tag\":\"strong\",\"children\":[{\"token\":\"publication-place\"}]},{\"text\":\" \"}]},{\"tag\":\"p\",\"children\":[{\"tag\":\"strong\",\"children\":[{\"token\":\"edition\"}]},{\"text\":\" \"}]},{\"tag\":\"p\",\"children\":[{\"tag\":\"strong\",\"children\":[{\"token\":\"isbn\"}]},{\"text\":\" \"}]},{\"tag\":\"p\",\"children\":[{\"tag\":\"strong\",\"children\":[{\"token\":\"issn\"}]},{\"text\":\" \"}]},{\"tag\":\"p\",\"children\":[{\"tag\":\"strong\",\"children\":[{\"token\":\"doi\"}]},{\"text\":\" \"}]},{\"tag\":\"p\",\"children\":[{\"tag\":\"strong\",\"children\":[{\"token\":\"oclc-number\"}]},{\"text\":\" \"}]},{\"tag\":\"p\",\"children\":[{\"tag\":\"strong\",\"children\":[{\"token\":\"material-type\"}]},{\"text\":\" \"}]},{\"tag\":\"ul\",\"children\":[{\"tag\":\"li\",\"children\":[{\"token\":\"isbn\"}]},{\"tag\":\"li\",\"children\":[{\"token\":\"author\"}]}]},{\"token\":\"author\"},{\"text\":\" \"},{\"token\":\"isbn\"},{\"text\":\" \"},{\"token\":\"doi\"},{\"tag\":\"br\"},{\"token\":\"chapter-title\"},{\"tag\":\"p\",\"children\":[{\"text\":\"After metadata.\"}]}]"
       },
       "expected": {
@@ -120,6 +128,7 @@
         "letterType": "document-delivery-notification-letter",
         "metadataOptions": [],
         "additionalPreventSpecificPodNames": [],
+        "deliverySignIn": "local",
         "emailBody": "[{\"tag\":\"p\",\"children\":[{\"text\":\"Hello \"},{\"token\":\"patron-first-name\"},{\"text\":\" \"},{\"token\":\"patron-last-name\"},{\"text\":\",\"}]},{\"tag\":\"p\",\"children\":[{\"token\":\"item-title\"}]}]"
       },
       "expected": {
@@ -134,6 +143,7 @@
         "letterType": "document-delivery-notification-letter",
         "metadataOptions": [],
         "additionalPreventSpecificPodNames": [],
+        "deliverySignIn": "local",
         "emailBody": "[{\"tag\":\"p\",\"children\":[{\"text\":\"Hello \"},{\"token\":\"patron-first-name\"},{\"text\":\" \"},{\"token\":\"patron-last-name\"},{\"text\":\",\"}]},{\"tag\":\"p\",\"children\":[{\"text\":\"Your request for a digital version of the following material has been completed.\"}]},{\"tag\":\"p\",\"children\":[{\"token\":\"journal-title\"}]},{\"tag\":\"p\",\"children\":[{\"token\":\"item-title\"}]},{\"tag\":\"p\",\"children\":[{\"token\":\"author\"}]},{\"tag\":\"p\",\"children\":[{\"token\":\"chapter-title\"}]},{\"tag\":\"p\",\"children\":[{\"token\":\"chapter-author\"}]},{\"tag\":\"p\",\"children\":[{\"text\":\"To download the resource: \"},{\"token\":\"download-link-local\",\"linkText\":\"Download & read <now> {copy}\"}]},{\"tag\":\"p\",\"children\":[{\"text\":\"If you have any questions or problems with the document, please email \"},{\"tag\":\"a\",\"href\":\"mailto:ill@example.edu\",\"children\":[{\"text\":\"ill@example.edu\"}]},{\"text\":\".\"}]},{\"tag\":\"p\",\"children\":[{\"text\":\"Thank you\"}]}]"
       },
       "expected": {
@@ -148,6 +158,7 @@
         "letterType": "document-delivery-notification-letter",
         "metadataOptions": [],
         "additionalPreventSpecificPodNames": [],
+        "deliverySignIn": "saml",
         "emailBody": "[{\"tag\":\"p\",\"style\":{\"textAlign\":\"center\"},\"children\":[{\"tag\":\"span\",\"style\":{\"color\":\"#003e7e\",\"backgroundColor\":\"#fff176\",\"fontSize\":\"24px\"},\"children\":[{\"text\":\"Your document is ready & available.\"}]}]},{\"tag\":\"p\",\"style\":{\"textAlign\":\"right\"},\"children\":[{\"tag\":\"s\",\"children\":[{\"text\":\"Previous notice\"}]}]},{\"tag\":\"p\",\"style\":{\"textAlign\":\"left\"},\"children\":[{\"tag\":\"span\",\"style\":{\"color\":\"#17324d\",\"fontSize\":\"18px\"},\"children\":[{\"token\":\"item-title\"}]}]},{\"tag\":\"p\",\"style\":{\"textAlign\":\"justify\"},\"children\":[{\"token\":\"download-link-saml\",\"linkText\":\"View Digital Item\"},{\"text\":\" or contact \"},{\"tag\":\"a\",\"href\":\"mailto:ill@example.edu\",\"children\":[{\"text\":\"ill@example.edu\"}]}]}]"
       },
       "expected": {

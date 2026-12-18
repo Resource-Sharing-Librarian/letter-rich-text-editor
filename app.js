@@ -611,6 +611,7 @@ function syncDependentQuestionAccessibility(selectedLetter) {
     ));
   });
 
+  syncDeliveryMode(Boolean(getLetterModule(selectedLetter)?.beginnerMode));
   syncDependentQuestionAccessibility(selectedLetter);
 }
 
@@ -987,6 +988,13 @@ async function copyPreviewToClipboard() {
     showToast('Successfully copied');
   } catch (error) {
     console.error(error);
+    if (document.body.classList.contains('delivery-previewing')) {
+      deliveryCode.open = true;
+      preview.focus();
+      window.getSelection().selectAllChildren(preview);
+      showToast('Use your keyboard to copy the selected XSL.', 'error');
+      return;
+    }
     showToast('Copy failed', 'error');
   }
 }
@@ -1205,6 +1213,81 @@ async function renderTransformedOutput(xslText, state) {
   }
 }
 
+// Document Delivery reuses the normal preview, clipboard and download controls.
+// Moving them leaves one source of truth for the exact XSL being reviewed.
+function syncDeliveryMode(enabled) {
+  if (document.body.classList.contains('delivery-beginner') === enabled) return;
+  if (document.body.classList.contains('delivery-previewing')) closeDeliveryPreview();
+  document.body.classList.toggle('delivery-beginner', enabled);
+  const actions = copyXslButton.closest('.preview-actions');
+  const generated = document.querySelector('#generated-xsl-panel');
+  if (enabled) {
+    document.querySelector('#delivery-export-actions').append(actions);
+    deliveryCode.append(preview, xslLineCount);
+  } else {
+    generated.querySelector('.panel-heading').append(actions);
+    generated.querySelector('.scroll-note').before(preview, xslLineCount);
+  }
+  const copyLabel = enabled ? 'Copy XSL for Alma' : 'Copy';
+  copyXslButton.querySelector('.copy-button-label').textContent = copyLabel;
+  copyXslButton.setAttribute('aria-label', enabled ? copyLabel : 'Copy generated XSL');
+  downloadXslButton.setAttribute('aria-label', enabled ? 'Download XSL' : 'Download generated XSL');
+  copyXslButton.disabled = downloadXslButton.disabled = enabled;
+}
+
+function showDeliveryReminders() {
+  const editor = letterSpecificQuestions.querySelector('[data-email-editor-step]:not([hidden]) .email-message-editor');
+  const warning = document.querySelector('#delivery-warning');
+  const reminders = [];
+  const blanks = Array.from(editor.querySelectorAll('[data-email-address-input]')).filter(field => !field.value.trim()).length;
+  if (blanks) reminders.push(blanks === 1 ? 'Add the missing email address before using this letter.' : 'Add the ' + blanks + ' missing email addresses before using this letter.');
+  if (editor.textContent.includes('(Library Name)')) reminders.push('Replace “(Library Name)” with your library’s name.');
+  warning.hidden = !reminders.length;
+  warning.textContent = reminders.join(' ');
+}
+
+function closeDeliveryPreview() {
+  deliveryPreviewVersion++;
+  letterPreviewEpoch++;
+  disposeLetterPreview?.();
+  disposeLetterPreview = null;
+  document.body.classList.remove('delivery-previewing');
+  renderedPreview.replaceChildren();
+  renderedPreview.setAttribute('aria-busy', 'false');
+  deliveryCode.open = false;
+  preview.textContent = '';
+  updateXslLineCount('');
+  copyXslButton.disabled = downloadXslButton.disabled = true;
+}
+
+async function renderDeliveryPreview(state) {
+  const version = ++deliveryPreviewVersion;
+  deliveryReturn = {focus: document.activeElement, top: window.scrollY};
+  showDeliveryReminders();
+  document.body.classList.add('delivery-previewing');
+  document.querySelector('#preview-heading').focus({preventScroll: true});
+  window.scrollTo(0, 0);
+  renderedPreview.setAttribute('aria-busy', 'true');
+  renderedPreview.textContent = 'Preparing your preview…';
+  deliveryCode.hidden = true;
+  try {
+    const xsl = await getTemplateText(state);
+    if (version !== deliveryPreviewVersion) return;
+    await renderTransformedOutput(xsl, state);
+    if (version !== deliveryPreviewVersion || !renderedPreview.querySelector('.letter-document-frame[data-preview-ready="true"]')) return;
+    preview.textContent = xsl;
+    updateXslLineCount(xsl);
+    deliveryCode.hidden = false;
+    copyXslButton.disabled = downloadXslButton.disabled = false;
+  } catch (error) {
+    if (version !== deliveryPreviewVersion) return;
+    console.error(error);
+    renderedPreview.textContent = 'We could not prepare your letter. Return to editing and try again.';
+  } finally {
+    if (version === deliveryPreviewVersion) renderedPreview.setAttribute('aria-busy', 'false');
+  }
+}
+
 async function render() {
   const state = readFormState();
   clearAllFieldErrors();
@@ -1227,6 +1310,8 @@ async function render() {
     showToast(issue.message, 'error');
     return;
   }
+
+  if (getLetterModule(state.letterType)?.beginnerMode) return renderDeliveryPreview(state);
 
   preview.textContent = 'Loading template preview...';
   updateXslLineCount(preview.textContent);
@@ -1273,6 +1358,7 @@ async function refreshGeneratedPreviewFromCurrentState() {
 
 form.addEventListener('submit', (event) => {
   event.preventDefault();
+  if (document.body.classList.contains('delivery-previewing')) return;
   const state = readFormState();
   const result = getLetterModule(state.letterType)?.handleFormSubmit?.(state, event);
   if (result?.issue) {
@@ -1284,6 +1370,15 @@ form.addEventListener('submit', (event) => {
     return;
   }
   if (!result?.handled) render();
+});
+
+const deliveryCode = document.querySelector('#delivery-code');
+let deliveryReturn;
+let deliveryPreviewVersion = 0;
+document.querySelector('#delivery-back-to-edit').addEventListener('click', () => {
+  closeDeliveryPreview();
+  deliveryReturn.focus?.focus({preventScroll: true});
+  window.scrollTo(0, deliveryReturn.top);
 });
 
 form.addEventListener('letter-setup-changed', () => {
@@ -1418,6 +1513,8 @@ resetButton.addEventListener('click', () => {
   });
 });
 
+const startingLetter = new URLSearchParams(window.location.search).get('letter');
+if (getLetterModule(startingLetter)?.beginnerMode) form.elements.letterType.value = startingLetter;
 syncLetterSpecificQuestions();
 syncSelectedPreviewSample();
 syncPreviewSampleButtons();

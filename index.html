@@ -9,10 +9,13 @@
   <title>Letter Rich Text Editor</title>
   <script>
     (function loadFreshStylesheet() {
-      const link = document.createElement('link');
-      link.rel = 'stylesheet';
-      link.href = `./styles.css?v=${Date.now()}`;
-      document.head.appendChild(link);
+      const version = Date.now();
+      for (const file of ['styles.css', 'shared/delivery-editor.css', 'shared/delivery-conditions.css', 'shared/delivery-preview.css']) {
+        const link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = `./${file}?v=${version}`;
+        document.head.appendChild(link);
+      }
     }());
   </script>
 </head>
@@ -83,13 +86,24 @@
 
     <section class="panel rendered-panel" id="rendered-preview-panel" aria-labelledby="preview-heading">
       <div class="panel-heading">
-        <h2 id="preview-heading">Preview</h2>
+        <button type="button" id="delivery-back-to-edit" class="delivery-only button secondary"><span aria-hidden="true">←</span> Back to editing</button>
+        <h2 id="preview-heading" tabindex="-1">Preview<span class="delivery-only"> of your letter</span></h2>
+        <p class="delivery-only">This example uses sample data. Your library’s header, footer and labels come from Alma.</p>
         <p>This shows what the generated XSL produces when run against the selected sample XML.</p>
         <p>Use the options below to preview this letter with its available sample XML.</p>
         <div class="preview-actions preview-sample-actions" id="preview-sample-actions" role="group" aria-label="Preview sample type">
         </div>
       </div>
       <div id="rendered-preview" role="region" aria-live="polite" aria-busy="false" aria-label="Rendered letter preview" tabindex="0"></div>
+      <aside class="delivery-only" id="delivery-export" aria-labelledby="delivery-export-heading">
+        <h3 id="delivery-export-heading">Use your letter in Alma</h3>
+        <p id="delivery-warning" hidden></p>
+        <p>Copy the XSL and paste it into the Document Delivery Notification Letter template in Alma. You can also download a copy to keep.</p>
+        <div id="delivery-export-actions"></div>
+      </aside>
+      <details class="delivery-only preview-panel" id="delivery-code">
+        <summary>View XSL</summary>
+      </details>
       <p class="scroll-note">↑ Scroll up to review or revise your responses. ↑</p>
     </section>
   </main>
