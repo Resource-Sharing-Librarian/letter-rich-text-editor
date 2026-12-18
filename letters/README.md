@@ -1,6 +1,8 @@
 # Letter setup
 
-Document Delivery is configured. The six print letters listed in [the source inventory](SOURCE-ASSETS.md) retain their XML and pending setup files, but are not registered until authentic Alma defaults are supplied. Their former builder XSL and derived starting templates were removed. `upload-xsl-xml` is a generic upload workspace; it requires both user-supplied sources and has no letter-specific default content. Other folders are empty placeholders for future letters. All configured letters use the shared rich text editor.
+Analytics, API Based, Automatic Loans Renew Notice, and Document Delivery are configured. The six print letters listed in [the source inventory](SOURCE-ASSETS.md) retain their XML and pending setup files, but are not registered until authentic Alma defaults are supplied. Their former builder XSL and derived starting templates were removed. `upload-xsl-xml` is a generic upload workspace; it requires both user-supplied sources and has no letter-specific default content. Other folders are empty placeholders for future letters. All configured letters use the shared rich text editor.
+
+For the first three alphabetic letters, `alma-default.xsl` is copied byte-for-byte from the supplied XSL text file. `sample.xml` is an anonymized working copy of the supplied XML; the raw files remain local and unchanged. The optional `tests/prepare-email-samples.ps1` prepares these working copies and intentionally refuses to overwrite existing ones. `tests/new-email-letters.html` checks their setup, unchanged exports, editing, Analytics link branches, escaped API message HTML, and loan rows.
 
 To add a letter:
 

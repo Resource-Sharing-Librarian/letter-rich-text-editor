@@ -8,6 +8,8 @@ Ordinary wording and Alma label markers compile as literal text. `xsl:text` is r
 
 Unchanged imported messages preserve the original stylesheet and its formatting, including after restoring the Alma default or syncing the editor without edits. The shared output layer adds only the editor attribution comment described below. `getUnchangedTemplate` bypasses rebuilding, setup substitutions, and formatting in this case. Actual edits use `EmailEditor.cleanNamespaces` to remove redundant inherited namespace declarations, followed by `formatXsl` for readable two-space indentation. Displayed, copied, and downloaded code use the same output. Literal mixed text, `xsl:text`, CDATA, and `xml:space="preserve"` regions remain intact.
 
+Imported HTML message fields (`xsl:value-of` with `disable-output-escaping="yes"`), including API Based Letter's Message, display a larger Message from XML card with sanitized sample content. The card remains an atomic source bubble: guidance and sample text never replace the dynamic XSL in exports. Delete the card to write a replacement message.
+
 Document Delivery offers separate Local/LDAP, SAML, and CAS download link inserts. Each uses its own XML URL, and its display text stays editable. `legacyLinkTokens` keeps older saved generic download-link inserts readable without showing the old button.
 
 Document Delivery uses this component now. Its link inserts, XML mappings, and XSL replacements stay in its own folder. General email letters do not inherit those settings or the download insert.
@@ -45,6 +47,8 @@ window.letterModules['your-email-letter'] = {
 The shared defaults supply email preview format, message state, validation, source questions, and the submit gate. Bootstrap loads the definition's XSL and first sample XML before mounting the editor. Omit `defaultEmailBody` to import the actual XSL message. Metadata choices come from that letter's XML; an optional curated list can vary by letter.
 
 Saved print letters can call `EmailEditor.registerSavedLetter({id,name,code,template,samples})`. Each sample is `[uniqueKey,label,filename]`; filenames resolve within that letter's folder. This shared registration supplies the editor, setup gate, print preview, and safe stand-ins for Alma includes. Its small per-letter module and `questions.html` list only that letter's assets and sample buttons. `tests/saved-letters.html` exercises all six saved print letters and their XML sample variations.
+
+Set `previewFormat:'email'` on that registration for email notifications. Analytics, API Based, and Automatic Loans Renew Notice use this option and their supplied Alma originals directly. Shared preview includes provide salutation, recipient, and main-table-style stand-ins; these are never added to exported XSL. The preview supports safe `xsl:element` HTML and `xsl:value-of disable-output-escaping="yes"` message content, retaining table fragments and safe links while excluding scripts, event handlers, and unsafe URLs. The original XSL instructions remain intact in exports.
 
 When the user supplies custom wording later, save it separately and point `defaultTemplateFile` and the definition's `templateFile` at that custom XSL. Set `almaDefaultTemplateFile` to the retained original Alma file. **Replace With Alma Default XSL** will still restore Alma's version. Without a separate Alma file configured, that button restores the starting XSL. Document Delivery already uses separate custom and Alma sources.
 

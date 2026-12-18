@@ -1,6 +1,6 @@
 # Letter Rich Text Editor
 
-A separate project based on the Letter Customizer, with **Document Delivery Notification Letter** and an **Upload XSL and XML** workspace. Anonymized XML samples for six additional letters are retained while their authentic Alma default XSL files are gathered. It has its own Git history and repository: [Resource-Sharing-Librarian/letter-rich-text-editor](https://github.com/Resource-Sharing-Librarian/letter-rich-text-editor). The original Letter Customizer project remains unchanged.
+A separate project based on the Letter Customizer, with **Analytics Letter**, **API Based Letter**, **Automatic Loans Renew Notice**, **Document Delivery Notification Letter**, and an **Upload XSL and XML** workspace. Anonymized XML samples for six other letters are retained while their authentic Alma default XSL files are gathered. It has its own Git history and repository: [Resource-Sharing-Librarian/letter-rich-text-editor](https://github.com/Resource-Sharing-Librarian/letter-rich-text-editor). The original Letter Customizer project remains unchanged.
 
 ## Run locally
 
@@ -13,6 +13,8 @@ Run `npm start` in this folder, or run `start-editor.ps1`. Open http://localhost
 The first letter choice is **Upload XSL and XML**: supply both sources and click **Submit** to open the editor. Choosing **Document Delivery Notification Letter** opens its editor immediately. Its **Upload XSL** and **Upload XML** bubbles sit beside **Replace With Alma Default XSL**. XSL uploads load a replacement message; XML uploads refresh variables and sample values while preserving message edits. Use **Generate XSL** for code and a preview.
 
 Document Delivery retains its custom starting message, original Alma default XSL, anonymized XML, header/footer support, and the current editing tools. Those tools include variables, labels, editable conditions, links, Email, Logo, hosted Image, Shipping Label, Return Label, barcodes, dynamic date examples, formatting, and tables.
+
+Analytics, API Based, and Automatic Loans Renew Notice each start from the supplied, unchanged Alma XSL in their `alma-default.xsl`, with an anonymized `sample.xml` preserving the uploaded XML's element structure. Their two setup questions use the shared editor: select the letter, choose whether to provide existing XSL/XML (No initially), then Submit to edit and Generate XSL to preview. Raw supplied `.txt` files remain local and are ignored by Git. Analytics supports its optional deep link, API Based supports HTML stored in its message field, and Automatic Loans Renew Notice repeats its loan table rows from the XML.
 
 ## Starting over with other letters
 

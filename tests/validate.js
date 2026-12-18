@@ -7,7 +7,7 @@ const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 const context = vm.createContext({window:{}});
 vm.runInContext(read('letters/registry.js'),context);
 const ids = Array.from(context.window.letterIds);
-assert.deepEqual(ids, ['upload-xsl-xml','document-delivery-notification-letter'], 'Letters awaiting authentic Alma defaults must not load missing templates');
+assert.deepEqual(ids, ['upload-xsl-xml','analytics-letter','api-based-letter','automatic-loans-renew-notice','document-delivery-notification-letter'], 'Only supplied Alma defaults and the upload workspace are available');
 const pendingIds=['pull-slip-letter','pick-from-shelf','borrowing-receive-slip','resource-sharing-return-slip-letter','resource-sharing-shipping-slip-letter','ful-hold-shelf-request-slip-letter'];
 const html = read('index.html');
 const selector = html.match(/<select name="letterType">([\s\S]*?)<\/select>/)[1];
@@ -18,7 +18,7 @@ vm.runInContext(read('shared/email-editor.js'),context);
 for (const id of ids) {
   vm.runInContext(read(`letters/${id}/letter-module.js`),context);
   const module = context.window.letterModules[id];
-  assert.equal(module.previewFormat,['upload-xsl-xml','document-delivery-notification-letter'].includes(id)?'email':'print');
+  assert.equal(module.previewFormat,'email');
   assert.deepEqual(Array.from(module.stateFields),['emailBody']);
   for (const hook of ['composeQuestions','initializeQuestions','handleFormSubmit','prepareEditorAssets','getUnchangedTemplate','applyTemplateReplacements']) assert.equal(typeof module[hook], 'function', `Missing shared editor hook: ${hook}`);
   const sources = [module.definition.templateFile, ...Object.values(module.previewSamples).map(sample=>sample.file)];
@@ -31,6 +31,14 @@ for (const id of ids) {
   assert(module.requiresSourceUpload ? questions.includes('data-email-source-file="xsl"') && questions.includes('data-email-source-file="xml"') : id==='document-delivery-notification-letter' ? questions.includes('data-email-toolbar-upload="xsl"') && questions.includes('data-email-toolbar-upload="xml"') : questions.includes('Do you want to use existing XSL and XML?'));
   assert(!/name="(?:loginMethod|downloadLinkText|departmentEmail)"/.test(questions),'Only the shared source setup is used');
   if (id==='document-delivery-notification-letter') assert(read(`letters/${id}/alma-default.xsl`).includes('<xsl:stylesheet'),'The separate Alma default is preserved');
+  if(['analytics-letter','api-based-letter','automatic-loans-renew-notice'].includes(id)) {
+    const xml=read(`letters/${id}/sample.xml`);
+    assert(module.definition.templateFile.endsWith('/alma-default.xsl'),'New letters start with the supplied Alma XSL');
+    assert(!/(::enc::|csus\.edu|Sacramento|01CALS|Moddison|bkristie)/i.test(xml),'New public samples must be anonymized');
+    for(const match of xml.matchAll(/<([^\s<>]+(?:password|checksum|_mask|pin_number)[^\s<>]*)[^>]*>([^<]+)<\//gi)) assert(!match[2].trim()||/^(true|false)$/.test(match[2].trim()),'Authentication values must be cleared while true/false policy flags may remain');
+    const safe=module.buildPreviewSafeXsl(read(module.definition.templateFile));
+    assert(safe.includes('name="salutation"')&&safe.includes('name="mainTableStyleCss"'),'Shared notification includes must be available in preview');
+  }
   if(module.previewFormat==='print') {
     assert(!/@@[A-Z][A-Z_]+@@/.test(read(module.definition.templateFile)),'Old builder settings must be resolved in the editor starting XSL');
     for(const key of module.getAllowedPreviewSamples()) assert(questions.includes(`data-preview-sample="${key}"`),'Every saved XML sample must have a preview button');

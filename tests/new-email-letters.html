@@ -1,0 +1,63 @@
+<!doctype html><meta charset="utf-8"><title>New email letter checks</title>
+<h1>New email letter checks</h1><pre id="results">Loading…</pre>
+<iframe id="app" src="../index.html" title="Editor under test" aria-hidden="true" style="width:100%;height:800px"></iframe>
+<script>
+(async()=>{
+ const checks=[],rows=[],frame=document.querySelector('#app'),output=document.querySelector('#results');
+ const assert=(ok,label)=>{if(!ok)throw Error(label);checks.push(label);};
+ const wait=async(test,label)=>{const end=Date.now()+60000;while(!test()){if(Date.now()>end)throw Error(label);await new Promise(r=>setTimeout(r,50));}};
+ try{
+  let previous=null;
+  for(const id of ['analytics-letter','api-based-letter','automatic-loans-renew-notice']){
+   if(previous){frame.src='../index.html?email-check='+id;await wait(()=>frame.contentDocument!==previous&&frame.contentWindow.getTemplateText,'Fresh editor startup');}
+   else await wait(()=>frame.contentWindow.getTemplateText,'Editor startup');
+   const win=frame.contentWindow,doc=frame.contentDocument,form=doc.querySelector('#builder-form');previous=doc;
+   const source=await(await fetch('../letters/'+id+'/alma-default.xsl')).text(),xml=await(await fetch('../letters/'+id+'/sample.xml')).text(),module=win.letterModules[id];
+   form.elements.letterType.value=id;form.elements.letterType.dispatchEvent(new win.Event('change',{bubbles:true}));
+   const step=doc.querySelector('[data-email-editor-step="'+id+'"]');assert(step.hidden,id+': setup must be submitted before editing');
+   const question=doc.querySelector('[data-email-source-question][data-letter-question="'+id+'"]');assert(question.querySelector('[data-email-use-sources]').value==='no',id+': No defaults selected');
+   doc.querySelector('#submit-button').click();await wait(()=>!step.hidden,id+': editor opens');
+   assert(step.querySelector('.email-message-editor').textContent.trim(),id+': imports supplied XSL');
+   doc.querySelector('#submit-button').click();await wait(()=>doc.querySelector('#rendered-preview').getAttribute('aria-busy')==='false'&&doc.querySelector('.letter-document-frame')?.dataset.previewReady==='true',id+': preview');
+   let preview=doc.querySelector('.letter-document-frame').contentDocument;
+   assert(!/Preview unavailable/.test(preview.body.textContent),id+': preview has no unsupported instructions');
+   assert(doc.querySelector('#rendered-preview').classList.contains('is-email-preview'),id+': email preview width');
+   assert(doc.querySelector('#xsl-preview').textContent.replace(/\r\n/g,'\n').includes(source.slice(source.indexOf('<xsl:stylesheet')).trim().replace(/\r\n/g,'\n')),id+': unchanged export preserves supplied Alma XSL');
+   if(id==='analytics-letter'){
+    const variant=new DOMParser().parseFromString(xml,'application/xml');variant.querySelector('report_deep_link').textContent='https://library.example.edu/analytics/report';
+    const linked=new DOMParser().parseFromString(module.buildPreviewDocument(new XMLSerializer().serializeToString(variant),{emailBody:module.defaultEmailBody},source),'text/html');
+    assert(linked.querySelector('a[href="https://library.example.edu/analytics/report"]'),id+': dynamic deep link renders when supplied');
+    variant.querySelector('report_deep_link').textContent='';
+    const without=new DOMParser().parseFromString(module.buildPreviewDocument(new XMLSerializer().serializeToString(variant),{emailBody:module.defaultEmailBody},source),'text/html');
+    assert(!without.querySelector('a')&&without.body.textContent.includes('@@letterText@@'),id+': empty deep link uses the alternate text');
+   }
+   if(id==='api-based-letter'){
+    const messageCard=step.querySelector('.email-xml-message-token');
+    assert(messageCard&&messageCard.textContent.includes('Message from XML')&&messageCard.querySelector('[data-email-xml-message-sample]').textContent.includes('Your library notification is ready.'),id+': editor displays the XML message instead of an unexplained bubble');
+    assert(preview.body.textContent.includes('Your library notification is ready.'),id+': supplied message is displayed');
+    win.__htmlPreviewTestRan=false;
+    const variant=new DOMParser().parseFromString(xml,'application/xml');variant.querySelector('notification_data > message').textContent='<tr><td><strong>HTML message check</strong><a href="https://library.example.edu/details">Details</a><img src="data:image/png;base64,invalid" onerror="window.__htmlPreviewTestRan=true"><a href="javascript:window.__htmlPreviewTestRan=true">Unsafe link</a><scr'+'ipt>window.__htmlPreviewTestRan=true</scr'+'ipt></td></tr>';
+    const rich=new DOMParser().parseFromString(module.buildPreviewDocument(new XMLSerializer().serializeToString(variant),{emailBody:module.defaultEmailBody},source),'text/html');
+    assert(rich.querySelector('table td strong')?.textContent==='HTML message check',id+': escaped message HTML keeps its table structure');
+    assert(rich.querySelector('a[href="https://library.example.edu/details"]'),id+': escaped message HTML keeps safe links');
+    assert(!rich.querySelector('script,[onerror],a[href^="javascript:"]'),id+': unsafe message HTML stays disabled');
+    await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+    assert(!win.__htmlPreviewTestRan,id+': message HTML remains inert during parsing');
+   }
+   if(id==='automatic-loans-renew-notice'){
+    assert(preview.querySelectorAll('table.listing tr').length===2,id+': loan list includes heading and sample loan');
+    assert(preview.querySelector('table.listing').textContent.includes("The Witch's Heart"),id+': loan data comes from the supplied sample structure');
+   }
+   const editor=step.querySelector('.email-message-editor'),paragraph=doc.createElement('p');paragraph.textContent='EMAIL_EDIT_CHECK';editor.append(paragraph);editor.dispatchEvent(new win.Event('input',{bubbles:true}));const old=doc.querySelector('.letter-document-frame');doc.querySelector('#submit-button').click();
+   await wait(()=>doc.querySelector('.letter-document-frame')!==old&&doc.querySelector('.letter-document-frame')?.dataset.previewReady==='true',id+': edited preview');preview=doc.querySelector('.letter-document-frame').contentDocument;
+   assert(doc.querySelector('#xsl-preview').textContent.includes('EMAIL_EDIT_CHECK')&&preview.body.textContent.includes('EMAIL_EDIT_CHECK'),id+': edits appear in code and preview');
+   if(id==='api-based-letter'){
+    assert(doc.querySelector('#xsl-preview').textContent.includes('disable-output-escaping="yes"'),id+': editing preserves HTML message output');
+    assert(!doc.querySelector('#xsl-preview').textContent.includes('The sending API supplies this message'),id+': editor guidance never enters the exported letter');
+   }
+   rows.push({letter:id,passed:true});output.textContent=JSON.stringify({completed:rows.length,checks:checks.length,rows},null,2);
+  }
+  output.textContent=JSON.stringify({passed:true,letters:rows.length,checks:checks.length,rows},null,2);
+ }catch(error){output.textContent=JSON.stringify({passed:false,error:error.message,checks:checks.length,rows},null,2);}
+})();
+</script>

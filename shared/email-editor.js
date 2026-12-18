@@ -129,6 +129,7 @@
     ...Object.fromEntries(Object.entries(dateTokens).map(([key, value]) => [key, value.label]))
   };
   const allowedTags = new Set(['p', 'div', 'br', 'strong', 'em', 'u', 's', 'sup', 'sub', 'span', 'ul', 'ol', 'li', 'a', 'table', 'thead', 'tbody', 'tfoot', 'tr', 'td', 'th', 'html', 'body']);
+  const previewDocumentTags = new Set(['b','i','font','center','h1','h2','h3','h4','h5','h6','hr','pre','blockquote','dl','dt','dd','caption','colgroup','col','section','article','header','footer','main','address','small','big','code','q','cite','abbr','img']);
   const fontSizes = { 1: '10px', 2: '13px', 3: '16px', 4: '18px', 5: '24px', 6: '32px', 7: '48px' };
   const colorPaletteGroups = [
     { label: 'Theme colors', colors: ['#003e7e', '#f78d1e', '#8050bd', '#007c83', '#31704f', '#b3422f', '#fff176', '#e9f1fa'] },
@@ -1839,6 +1840,23 @@
           chip.hidden = source.hidden || !isSourceVisible(source.markup, editorContext);
           chip.textContent = source.kind === 'link' ? 'Download link' : source.label;
           if (source.kind === 'metadata') chip.title = metadataHint([source.path]);
+          if(source.kind==='metadata' && /\bdisable-output-escaping\s*=\s*["']yes["']/.test(source.markup)){
+            chip.classList.add('email-xml-message-token');
+            const title=document.createElement('strong');title.className='email-xml-message-title';title.textContent=source.label+' from XML';
+            const explanation=document.createElement('span');explanation.className='email-xml-message-help';explanation.textContent='The sending API supplies this message. Sample content from your XML:';
+            const example=document.createElement('span');example.className='email-xml-message-sample';example.dataset.emailXmlMessageSample='';
+            const value=sampleValue([source.path]);
+            if(value){
+              const xml='<notification_data><message>'+escapeXml(value)+'</message></notification_data>';
+              const xsl='<xsl:stylesheet xmlns:xsl="'+xslNamespace+'" version="1.0"><xsl:template match="/"><html><body><table><xsl:value-of select="notification_data/message" disable-output-escaping="yes"/></table></body></html></xsl:template></xsl:stylesheet>';
+              const markup=buildFallbackPreview(xml,{emailBody:'[]'},xsl,{documentMode:true});
+              const preview=new DOMParser().parseFromString(markup,'text/html');
+              example.append(...Array.from(preview.body.childNodes).map(child=>document.importNode(child,true)));
+              example.addEventListener('click',event=>{if(event.target.closest('a'))event.preventDefault();});
+            }else example.textContent='The sample XML has no message. The API can supply it when this letter is sent.';
+            const hint=document.createElement('span');hint.className='email-xml-message-help';hint.textContent='Keep this block to use the API message, or delete it and write your own text.';
+            chip.replaceChildren(title,explanation,example,hint);
+          }
           if (source.kind === 'link') chip.title = metadataHint((source.details || []).filter(detail=>detail.path).map(detail=>detail.path));
           if (source.kind==='link') addLinkTextBubble(chip,typeof node.linkText==='string'?node.linkText:source.linkText,typeof node.linkText==='string');
           for (const detail of ['metadata','link'].includes(source.kind) ? [] : source.details || []) {
@@ -2586,6 +2604,22 @@
       else if(name==='href'){const url=safeLink(value);if(url)element.setAttribute(name,url);}
       else if(['style','class','alt','title','width','height','lang',...(documentMode?['id','dir','media','type','border','cellpadding','cellspacing','colspan','rowspan','align','valign','bgcolor','color','size','face','role','scope','nowrap','start','reversed']:[])].includes(name))element.setAttribute(name,value);
     }
+    function appendHtmlValue(parent,value) {
+      // Template contents stay inert while unsafe nodes/attributes are removed.
+      // Parsing into a live range can start image handlers before sanitization.
+      const template=document.createElement('template');template.innerHTML=value;
+      const fragment=template.content;
+      function safeCopy(node,target){
+        if(node.nodeType===3){target.append(document.createTextNode(node.nodeValue));return;}
+        if(node.nodeType!==1)return;
+        const tag=node.localName.toLowerCase();
+        if(['script','style','iframe','object','embed','link','meta','base','form','input','button'].includes(tag))return;
+        if(!allowedTags.has(tag)&&!previewDocumentTags.has(tag)){for(const child of node.childNodes)safeCopy(child,target);return;}
+        const copy=document.createElement(tag);for(const attribute of node.attributes)setPreviewAttribute(copy,attribute.name,attribute.value);
+        for(const child of node.childNodes)safeCopy(child,copy);target.append(copy);
+      }
+      for(const node of fragment.childNodes)safeCopy(node,parent);
+    }
     function appendChildren(host, source, context = xml, inherited = {}, depth = 0) {
       if (depth > 40) throw new Error('Template nesting exceeds the preview limit.');
       const scope = {...inherited};
@@ -2598,7 +2632,12 @@
         if (node.namespaceURI === xslNamespace) {
           const name = node.localName;
           if (name === 'text') parent.append(document.createTextNode(node.textContent));
-          else if (name === 'value-of') parent.append(document.createTextNode(evaluate(node.getAttribute('select'), context, scope)));
+          else if (name === 'value-of') {const value=evaluate(node.getAttribute('select'), context, scope);if(node.getAttribute('disable-output-escaping')==='yes')appendHtmlValue(parent,value);else parent.append(document.createTextNode(value));}
+          else if (name === 'element') {
+            const tag=attributeValue(node.getAttribute('name')||'',context,scope).toLowerCase();
+            if(!allowedTags.has(tag)&&!(documentMode&&previewDocumentTags.has(tag)))throw new Error('Unsupported dynamic HTML element: '+tag);
+            const element=document.createElement(tag);append(element);parent.append(element);
+          }
           else if (name === 'if') { if (evaluate(node.getAttribute('test'), context, scope, XPathResult.BOOLEAN_TYPE)) append(); }
           else if (name === 'choose') {
             const branch = Array.from(node.children).find(child => child.localName === 'otherwise' || evaluate(child.getAttribute('test'), context, scope, XPathResult.BOOLEAN_TYPE));
@@ -2650,7 +2689,7 @@
           continue;
         }
         const tag=documentMode?node.localName:({b:'strong',i:'em',font:'span',center:'div'})[node.localName] || node.localName;
-        if (!allowedTags.has(tag) && !(documentMode && ['b','i','font','center','h1','h2','h3','h4','h5','h6','hr','pre','blockquote','dl','dt','dd','caption','colgroup','col','section','article','header','footer','main','address','small','big','code','q','cite','abbr'].includes(tag))) continue;
+        if (!allowedTags.has(tag) && !(documentMode && previewDocumentTags.has(tag))) continue;
         const element = document.createElement(tag);
         for (const attribute of node.attributes) setPreviewAttribute(element,attribute.name,attributeValue(attribute.value,context,scope));
         if(!documentMode && node.localName==='font'){if(fontSizes[node.getAttribute('size')])element.style.fontSize=fontSizes[node.getAttribute('size')];if(node.getAttribute('color'))element.style.color=node.getAttribute('color');}
@@ -2868,7 +2907,7 @@
   }
   // Saved letters share one setup and preview implementation; their modules
   // only name the source files and the XML samples they make available.
-  function registerSavedLetter({id, name, code, template, samples}) {
+  function registerSavedLetter({id, name, code, template, samples, previewFormat='print'}) {
     const folder='./letters/'+id+'/', templateFile=folder+template;
     const previewTemplates=[
       '<xsl:template name="generalStyle"><style>body {font-family:Arial,sans-serif;}</style></xsl:template>',
@@ -2877,13 +2916,16 @@
       '<xsl:template name="lastFooter"><div style="background:#444;color:white;padding:12px;text-align:center;"><xsl:value-of select="notification_data/organization_unit/name"/></div></xsl:template>',
       ...['header','letterHeader'].map(name=>'<xsl:template name="'+name+'"><xsl:call-template name="head"/></xsl:template>'),
       ...['footer','letterFooter'].map(name=>'<xsl:template name="'+name+'"><xsl:call-template name="lastFooter"/></xsl:template>'),
+      '<xsl:template name="salutation"><p>Hello <xsl:value-of select="notification_data/user_for_printing/first_name | notification_data/receivers/receiver[1]/user/first_name"/>,</p></xsl:template>',
+      '<xsl:template name="toWhomIsConcerned"><p><xsl:value-of select="notification_data/user_for_printing/name | notification_data/receivers/receiver[1]/user/name"/></p></xsl:template>',
+      '<xsl:template name="mainTableStyleCss">border-collapse:collapse;</xsl:template>',
       ...['senderReceiver','mailReason','recordTitle','listStyleCss'].map(name=>'<xsl:template name="'+name+'"/>')
     ];
     const editor=create({letterId:id,defaultTemplateFile:templateFile,previewIncludeTemplates:previewTemplates.join('')});
     const previewSamples=Object.fromEntries(samples.map(([key,label,file])=>[key,{label,file:folder+file}]));
     window.letterModules=window.letterModules || {};
     window.letterModules[id]={
-      ...editor,previewFormat:'print',
+      ...editor,previewFormat,
       get defaultEmailBody(){return editor.defaultEmailBody;},
       definition:{code,shortName:name,almaLetter:name,chunks:['shell','real-template-file'],templateFile},
       previewSamples,
