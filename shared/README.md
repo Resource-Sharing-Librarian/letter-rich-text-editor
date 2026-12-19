@@ -127,9 +127,7 @@ The shared **Insert links → Link** button inserts a blue Link bubble with sepa
 
 **Insert dates** offers today’s date in the same four formats as the print-letter date questions: numeric USA, numeric European, readable USA, and readable European. Button and bubble examples use today’s date in the browser’s local time zone and refresh when the window or tab becomes active again. Inserts read `notification_data/general_data/current_date` when Alma generates the letter; they never freeze the authoring date into the XSL. The sample XML determines the local preview date. Readable formats use English month names.
 
-The **Upload XSL and XML** workspace sets `requireUploadedSources:true`. Its source form has local file pickers and required paste boxes, omits the Yes/No question, and opens only after both sources validate. The XML rebuilds available fields independently of other letters. Its empty bootstrap assets are not user defaults. The toolbar restores the last successfully applied uploaded XSL; Reset clears the session and file choices. Other letters retain the usual No-by-default source question.
-
-Letters can opt into immediate editing and toolbar file uploads with `toolbarSourceUploads:true`. The generic upload workspace continues to require both sources and an initial Submit.
+The **Upload XSL and XML** workspace uses `registerSavedLetter` with `beginnerMode:true` and `requireUploadedSources:true`. It waits for a valid pair of files or pasted sources before opening the simplified editor. Its empty startup files only initialize the editor. **Letter options** lets users restore the latest uploaded template or return to the form to replace either source. Replacing only XML refreshes sample fields while keeping edits. Reset clears file choices and the current pair. Named letters use `toolbarSourceUploads:true` to open immediately.
 
 ## Extended condition support
 

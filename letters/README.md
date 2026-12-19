@@ -12,4 +12,4 @@ To add a letter:
 4. Add its ID to `registry.js` and its option to `index.html`.
 5. Add its form/output baselines and run `npm test`. Update the scope assertion in `tests/validate.js` when enabling additional letters.
 
-All four named letters open the simplified editor immediately and offer uploads and restore under **Letter options**. Only Document Delivery asks for a sign-in method. The **Upload XSL and XML** workspace is the first menu choice and requires both sources before **Submit** opens the advanced editor.
+All four named letters open the simplified editor immediately and offer uploads and restore under **Letter options**. Only Document Delivery asks for a sign-in method. The first menu choice, **Upload XSL and XML**, opens the same editor after both sources validate.

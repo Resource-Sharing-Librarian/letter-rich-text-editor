@@ -18,7 +18,9 @@ Analytics, API Based, and Automatic Loans Renew Notice each start from the suppl
 
 ## Starting over with other letters
 
-The **Upload XSL and XML** menu option lets people edit a letter before a dedicated option is configured. Choose XSL/XML files or paste both sources, then Submit. The message, variables, conditions, and preview use those sources. Files are read in the browser and kept in memory for the session. **Restore Uploaded XSL** restores the last successfully applied XSL.
+Choose **Upload XSL and XML** to use the same simplified editor for another letter. Select or paste the letter template and sample data, then click **Open editor**. The files stay in your browser. You can edit simple conditions visually. Locked sections preserve more complex template logic.
+
+Under **Letter options**, choose **Change XSL or XML** to replace either source. Changing just the XML refreshes the examples and keeps your edits. Changing the XSL replaces the message. **Restore Uploaded XSL** returns to the last template you applied.
 
 XML samples for Ful Incoming Slip, Ful Resource Request, Resource Sharing Receive Slip, Resource Sharing Return Slip, Resource Sharing Shipping Slip, and Ful Hold Shelf Request Slip remain in their folders; see [the source inventory](letters/SOURCE-ASSETS.md). The copied builder XSL and derived `editor-default.xsl` files were removed because they were customized templates, not Alma defaults. These six options are temporarily unregistered to avoid loading missing templates. Their pending module and question files remain for setup once authentic Alma XSL is supplied. Document Delivery's existing XSL and XML are unchanged.
 
@@ -28,7 +30,7 @@ See [the shared editor guide](shared/README.md) and [letter setup](letters/READM
 
 ## Validate
 
-Run `npm test`. It checks the fresh project's scope, the Document Delivery source assets and form, generated/preview XSL baselines, formatting, conditions, shared inserts, setup behavior, and independent editor state. Browser integration fixtures are at http://localhost:8001/tests/email-editor-assets.html and http://localhost:8001/tests/upload-editor.html .
+Run `npm test` to check letter configuration, source assets, form behavior, generated XSL, previews, formatting, conditions, and editor state. Browser checks cover [shared assets](http://localhost:8001/tests/email-editor-assets.html), [file handling](http://localhost:8001/tests/upload-editor.html), and [editing and previewing an upload](http://localhost:8001/tests/upload-beginner.html).
 
 For an optional end-to-end check of the published site using installed Chrome and Node 22, run `node tests/live-upload.cjs`. It uses no npm dependencies and creates a temporary browser profile. Pass a different site URL as the first argument, or set `CHROME_PATH` for a different Chrome installation.
 

@@ -1263,7 +1263,9 @@ function closeDeliveryPreview() {
 async function renderDeliveryPreview(state) {
   const version = ++deliveryPreviewVersion;
   deliveryReturn = {focus: document.activeElement, top: window.scrollY};
-  document.querySelector('#delivery-export-letter').textContent = getLetterDefinition(state.letterType).almaLetter;
+  const module = getLetterModule(state.letterType);
+  document.querySelector('#delivery-export-letter').textContent = module.requiresSourceUpload
+    ? 'corresponding letter' : getLetterDefinition(state.letterType).almaLetter;
   showDeliveryReminders();
   document.body.classList.add('delivery-previewing');
   document.querySelector('#preview-heading').focus({preventScroll: true});

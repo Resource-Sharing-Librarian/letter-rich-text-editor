@@ -14,6 +14,9 @@
     const group=step.querySelector('fieldset'),pane=group.querySelector('.email-message-editor');
     const body=()=>group.querySelector('[name="emailBody"]').value;
     const submit=document.querySelector('#submit-button'),code=document.querySelector('#xsl-preview'),preview=document.querySelector('#rendered-preview');
+    const previewText=()=>preview.querySelector('.letter-document-frame').contentDocument.body.textContent;
+    const backToEditing=()=>document.querySelector('#delivery-back-to-edit').click();
+    const changeSources=()=>group.querySelector('[data-email-change-sources]').click();
     const module=window.letterModules['upload-xsl-xml'];
     const xsl=question.querySelector('[data-email-existing-xsl]'),xml=question.querySelector('[data-email-existing-xml]');
     assert(!question.hidden && step.hidden,'Upload menu opens the source form with the editor closed');
@@ -45,23 +48,24 @@
     assert(literalRow.textContent.includes('<img src=x onerror=alert(1)>') && !literalRow.querySelector('img'),'XML examples display literal text safely');
     submit.click();await wait(()=>code.textContent.trim() && preview.getAttribute('aria-busy')==='false','Original output did not finish');
     assert(code.textContent===addEditorAttribution(source),'Unchanged upload exports the original XSL with its attribution comment');
-    assert(preview.textContent.includes('Uploaded Book') && preview.textContent.includes('Custom uploaded header') && preview.textContent.includes('Custom uploaded footer'),'Preview evaluates uploaded XML and preserves custom header and footer');
+    assert(previewText().includes('Uploaded Book') && previewText().includes('Custom uploaded header') && previewText().includes('Custom uploaded footer'),'Preview evaluates uploaded XML and preserves custom header and footer');
     const attribution='This Alma Letter XSL was edited using the Alma Letter Rich Text Editor developed by Christopher Lee at California State University using GPT Codex. To contact Chris, please email him at cwlee@calstate.edu.';
-    assert(code.textContent.includes('<!--') && code.textContent.includes(attribution) && !preview.textContent.includes(attribution),'Generated code includes the exact attribution comment without showing it in the letter');
+    assert(code.textContent.includes('<!--') && code.textContent.includes(attribution) && !previewText().includes(attribution),'Generated code includes the exact attribution comment without showing it in the letter');
+    backToEditing();
+    group.querySelector('.delivery-info').open=true;
     const search=group.querySelector('[data-email-field-search]'),before=code.textContent;
     search.value='title';search.dispatchEvent(new Event('input',{bubbles:true}));
     const enter=new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true});search.dispatchEvent(enter);
     assert(enter.defaultPrevented && document.activeElement===group.querySelector('[data-email-variable-results]') && code.textContent===before,'Enter in variable search focuses matches without submitting');
     assert(Array.from(variables.options).filter(option=>option.value).every(option=>option.textContent.toLowerCase().includes('title')),'Search results match title');
     const results=group.querySelector('[data-email-variable-results]');
-    results.querySelector('[data-email-variable-option]').click();
     const chosen=variables.value;
     const insertEnter=new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true});results.dispatchEvent(insertEnter);
     assert(insertEnter.defaultPrevented && pane.querySelector('[data-email-token="'+chosen+'"]'),'A styled result can be selected and inserted with Enter');
     pane.querySelector('p').textContent='Edited uploaded message';pane.dispatchEvent(new Event('input',{bubbles:true}));
     submit.click();await wait(()=>code.textContent.includes('Edited uploaded message') && preview.getAttribute('aria-busy')==='false','Edited output did not finish');
     assert(code.textContent.includes('notification_data/title') && !code.textContent.includes('Uploaded Book'),'Edited export retains XML variables instead of hardcoding sample data');
-    assert(preview.textContent.includes('Edited uploaded message') && preview.textContent.includes('Uploaded Book'),'Edited output previews correctly');
+    assert(previewText().includes('Edited uploaded message') && previewText().includes('Uploaded Book'),'Edited output previews correctly');
     const downloadPromise=new Promise(resolve=>{
       const original=URL.createObjectURL;
       URL.createObjectURL=blob=>{resolve(blob);return original(blob);};
@@ -71,8 +75,10 @@
     const download=await downloadPromise;
     assert((await download.text()).includes('Edited uploaded message'),'Download contains the edited XSL');
     assert((await download.text()).split(attribution).length===2,'Downloaded XSL includes the attribution exactly once');
+    backToEditing();
     group.querySelector('[data-email-alma-default]').click();
     assert(pane.textContent.includes('Uploaded message') && !pane.textContent.includes('Edited uploaded message'),'Restore Uploaded XSL restores the uploaded message');
+    changeSources();
     xml.value='<broken>';xml.dispatchEvent(new Event('input',{bubbles:true}));submit.click();
     assert(step.hidden && !question.querySelector('[data-email-source-error]').hidden && module.getSessionSampleXml()===sample,'Invalid replacement XML is rejected without losing the applied sample');
     xsl.value='<broken>';xsl.dispatchEvent(new Event('input',{bubbles:true}));submit.click();
@@ -88,10 +94,13 @@
     await wait(()=>!step.hidden,'Paste-only sources did not open');
     assert(pane.textContent.includes('Uploaded message') && Array.from(question.querySelectorAll('input[type="file"]')).every(input=>!input.files.length),'Both sources can be pasted without choosing files');
     submit.click();await wait(()=>code.textContent===addEditorAttribution(source) && preview.getAttribute('aria-busy')==='false','Paste-only output did not finish');
-    assert(preview.textContent.includes('Uploaded Book'),'Paste-only sources generate and preview correctly');
-    const credited=code.textContent;xsl.value=credited;xml.value=sample;xsl.dispatchEvent(new Event('input',{bubbles:true}));submit.click();await wait(()=>!step.hidden,'Credited XSL did not re-open');
+    assert(previewText().includes('Uploaded Book'),'Paste-only sources generate and preview correctly');
+    const credited=code.textContent;
+    backToEditing();changeSources();
+    xsl.value=credited;xml.value=sample;xsl.dispatchEvent(new Event('input',{bubbles:true}));submit.click();await wait(()=>!step.hidden,'Credited XSL did not re-open');
     submit.click();await wait(()=>code.textContent.includes(attribution) && preview.getAttribute('aria-busy')==='false','Credited re-export did not finish');
     assert(code.textContent.split(attribution).length===2,'Uploading and exporting an already credited letter does not duplicate attribution');
+    backToEditing();changeSources();
     const [almaSource,almaXml]=await Promise.all(['alma-default.xsl','sample-document-delivery-notification.xml'].map(async name=>{
       const response=await fetch(new URL('./letters/document-delivery-notification-letter/'+name,location.href),{cache:'no-store'});
       if(!response.ok)throw new Error('Alma test source did not load');return response.text();
@@ -101,7 +110,8 @@
     assert(group.querySelector('[data-email-metadata-field]').options.length>50,'A full Alma sample produces the complete variable list');
     submit.click();await wait(()=>code.textContent===addEditorAttribution(almaSource.replace(/\r\n/g,'\n').trim()) && preview.getAttribute('aria-busy')==='false','Full Alma output did not finish');
     assert(code.textContent===addEditorAttribution(almaSource.replace(/\r\n/g,'\n').trim()),'Full Alma default is preserved apart from its attribution comment');
-    assert(preview.textContent.includes('Notification Item Letter') && !preview.textContent.includes('Preview unavailable'),'Full Alma XSL and XML render successfully in the upload preview');
+    assert(previewText().includes('Notification Item Letter') && !previewText().includes('Preview unavailable'),'Full Alma XSL and XML render successfully in the upload preview');
+    backToEditing();
     document.querySelector('#reset-button').click();await new Promise(resolve=>setTimeout(resolve,50));
     selector.value='document-delivery-notification-letter';selector.dispatchEvent(new Event('change',{bubbles:true}));
     const delivery=form.querySelector('[data-email-editor-step="document-delivery-notification-letter"]');

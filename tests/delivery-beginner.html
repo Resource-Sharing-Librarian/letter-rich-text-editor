@@ -176,7 +176,7 @@
       'Analytics opens directly in the simplified editor without download options');
     change(letter, 'upload-xsl-xml');
     const upload = find('[data-email-source-question][data-letter-question="upload-xsl-xml"]');
-    check(!doc.body.classList.contains('delivery-beginner') && !visible(analytics)
+    check(doc.body.classList.contains('delivery-beginner') && !visible(analytics) && find('#submit-button').textContent === 'Open editor'
       && visible(upload.querySelector('[data-email-existing-xsl]')) && visible(upload.querySelector('[data-email-existing-xml]'))
       && !visible(find('[data-email-editor-step="upload-xsl-xml"]')) && !method.required,
       'The standalone upload workspace still opens with its source fields');

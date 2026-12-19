@@ -58,12 +58,16 @@
       const active = selectedLetter === options.letterId;
       const ready = options.toolbarSourceUploads || sourceChoiceSubmitted;
       step.hidden = !active || !ready;
+      if (options.requireUploadedSources) {
+        sourceChoiceMount.querySelector(sourceQuestionSelector).hidden = !active || ready;
+      }
       const submit = document.querySelector('#submit-button');
       if (!submit) return;
       if (active) {
         submit.dataset.emailSubmitOwner = options.letterId;
-        submit.textContent = options.beginnerMode ? 'Preview letter' : ready ? 'Generate XSL' : 'Submit';
-        submit.setAttribute('aria-label', options.beginnerMode ? 'Preview letter' : ready ? 'Generate customized XSL' : 'Submit source choice');
+        const setupLabel = options.requireUploadedSources ? 'Open editor' : 'Submit';
+        submit.textContent = ready ? (options.beginnerMode ? 'Preview letter' : 'Generate XSL') : setupLabel;
+        submit.setAttribute('aria-label', options.beginnerMode ? submit.textContent : ready ? 'Generate customized XSL' : 'Submit source choice');
       } else if (submit.dataset.emailSubmitOwner === options.letterId) {
         delete submit.dataset.emailSubmitOwner;
         submit.textContent = 'Submit';
@@ -99,14 +103,17 @@
       if (!['yes','no'].includes(choice)) return {handled:true, issue:{fields:['useExistingSources'], message:'Choose whether to use existing XSL and XML.'}};
       if (choice === 'yes') {
         question.querySelector('[data-email-apply-sources]').click();
-        if (!question.querySelector('[data-email-source-error]').hidden) {
-          question.querySelector('[data-email-existing-xsl]').focus();
+        const error = question.querySelector('[data-email-source-error]');
+        if (!error.hidden) {
+          if (options.requireUploadedSources) error.focus();
+          else question.querySelector('[data-email-existing-xsl]').focus();
           return {handled:true};
         }
       }
       sourceChoiceSubmitted = true;
       syncSourceStep(options.letterId);
-      sourceChoiceMount.querySelector(editorStepSelector).focus();
+      sourceChoiceMount.querySelector(editorStepSelector).focus({preventScroll:true});
+      if (options.requireUploadedSources) sourceChoiceMount.closest('form')?.scrollIntoView({block:'start'});
       return {handled:true};
     }
 
@@ -327,7 +334,7 @@
       const caption = node.localName === 'call-template' ? 'Template: ' + readable(node.getAttribute('name') || '')
         : node.localName === 'variable' ? 'Variable: ' + readable(node.getAttribute('name') || '')
         : node.localName === 'img' ? 'Image: ' + (node.getAttribute('alt') || node.getAttribute('src') || 'Image')
-        : node.localName === 'element' ? options.describeSource?.(node) || 'Template: ' + readable(node.getAttribute('name') || node.localName)
+        : node.localName === 'element' ? options.describeSource?.(node) || (node.getAttribute('name') === 'a' ? 'Link' : 'Template: ' + readable(node.getAttribute('name') || node.localName))
         : 'Template: ' + readable(node.localName);
       const regionCall=node.localName==='call-template' && /^(head|header|letterHeader|lastFooter|footer|letterFooter|generalStyle|bodyStyleCss)$/.test(node.getAttribute('name'));
       sourceFragments.set(key, {linkText,markup: new XMLSerializer().serializeToString(node), label: value?.metadata || caption, path:value?.path, kind, hidden:regionCall || ['attribute','head','style'].includes(node.localName), details: value ? [] : sourceDetails(node)});
@@ -520,8 +527,17 @@
     catch (error) { sourceFragments.clear(); previousFragments.forEach((value,key) => sourceFragments.set(key,value)); throw error; }
     if (!nextXsl && !preserveBody) { sourceFragments.clear(); originalAssets.fragments.forEach((value,key) => sourceFragments.set(key,value)); }
     const ruleFields={};
-    function retainRuleFields(tree) {if(!tree || typeof tree!=='object')return;if(tree.field && metadataTokens[tree.field])ruleFields[tree.field]=metadataTokens[tree.field];for(const value of Object.values(tree))if(Array.isArray(value))value.forEach(retainRuleFields);else if(value && typeof value==='object')retainRuleFields(value);}
+    function retainRuleFields(tree) {
+      if (!tree || typeof tree !== 'object') return;
+      const key = tree.field || tree.token;
+      if (key && metadataTokens[key]) ruleFields[key] = metadataTokens[key];
+      for (const value of Object.values(tree)) retainRuleFields(value);
+    }
     for(const fragment of sourceFragments.values()){retainRuleFields(fragment.editableCondition);retainRuleFields(fragment.model);if(fragment.repeatField)ruleFields[fragment.repeatField]=metadataTokens[fragment.repeatField];}
+    // A replacement sample can omit a field that the user already inserted.
+    if (preserveBody && options.requireUploadedSources && emailEditor) {
+      retainRuleFields(parseBody(emailEditor.closest('fieldset').querySelector('[name="emailBody"]').value));
+    }
     // Commit both documents together only after both have been validated.
     sessionXsl = nextXsl;
     usingAlmaDefault=false;
@@ -541,18 +557,26 @@
   function sourceQuestions() {
     if (options.toolbarSourceUploads) return '';
     if (options.requireUploadedSources) return `<div class="field field-wide email-source-question" data-letter-question="${options.letterId}" data-email-source-question>
-      <h3>Upload XSL and XML</h3>
-      <p>Choose both files or paste their contents below, then click Submit to open the editor. The XSL supplies the message and the XML supplies the variables and preview data. Files are read locally in your browser.</p>
+      <div class="email-source-heading">
+        <h2>Open your Alma letter</h2>
+        <button type="button" data-email-cancel-sources hidden>Cancel changes</button>
+      </div>
+      <p>Choose a file or paste the contents for each part. Both stay in your browser.</p>
+      <p data-email-replace-hint hidden>Changing the XSL replaces your message. Changing only the XML keeps your edits.</p>
       <select name="useExistingSources" data-email-use-sources hidden aria-label="Use uploaded sources" aria-expanded="true"><option value="yes" selected>Yes</option></select>
       <div class="email-source-inputs" data-email-source-inputs>
-        <label class="field"><span>XSL file</span><input type="file" data-email-source-file="xsl" accept=".xsl,.xslt,.xml,.txt" aria-label="Upload XSL file"></label>
-        <label class="field"><span>XSL</span><textarea name="existingXsl" data-email-existing-xsl required spellcheck="false" rows="9" aria-label="XSL"></textarea></label>
-        <label class="field"><span>XML file</span><input type="file" data-email-source-file="xml" accept=".xml,.txt" aria-label="Upload XML file"></label>
-        <label class="field"><span>XML</span><textarea name="existingXml" data-email-existing-xml required spellcheck="false" rows="9" aria-label="XML"></textarea></label>
-        <button type="button" class="button secondary" data-email-apply-sources>Apply sources</button>
+        <div class="email-source-part">
+          <label class="field"><span>Letter template (XSL)</span><input type="file" data-email-source-file="xsl" accept=".xsl,.xslt,.xml,.txt" aria-label="Upload XSL file"></label>
+          <textarea name="existingXsl" data-email-existing-xsl required spellcheck="false" rows="7" aria-label="XSL" placeholder="Or paste your XSL here"></textarea>
+        </div>
+        <div class="email-source-part">
+          <label class="field"><span>Sample data (XML)</span><input type="file" data-email-source-file="xml" accept=".xml,.txt" aria-label="Upload XML file"></label>
+          <textarea name="existingXml" data-email-existing-xml required spellcheck="false" rows="7" aria-label="XML" placeholder="Or paste your XML here"></textarea>
+        </div>
+        <button type="button" data-email-apply-sources hidden>Apply sources</button>
       </div>
       <p data-email-source-status role="status" hidden></p>
-      <p data-email-source-error role="alert" hidden></p>
+      <p data-email-source-error role="alert" tabindex="-1" hidden></p>
     </div>`;
     return `<div class="field field-wide email-source-question" data-letter-question="${options.letterId}" data-email-source-question>
       <label class="field">
@@ -1185,7 +1209,7 @@
     menu.innerHTML = '<summary>Letter options</summary>';
     menu.append(actions);
     group.querySelector('.email-editor-toolbar').append(menu);
-    actions.querySelector('[data-email-alma-default]').textContent = 'Restore Alma default';
+    if (!options.requireUploadedSources) actions.querySelector('[data-email-alma-default]').textContent = 'Restore Alma default';
     actions.querySelector('[data-email-clear-message]').textContent = 'Clear message';
     actions.addEventListener('click', event => {
       if (event.target.matches('[data-email-alma-default], [data-email-clear-message]')) menu.open = false;
@@ -2591,7 +2615,9 @@
         group.querySelector('[data-email-toolbar-upload-error]').hidden = true;
       }
       if(history[historyIndex])history[historyIndex].assets=captureAssets();
-      sourceTemplate=almaDefaultAssets.xsl;sessionXsl=sourceTemplate===originalAssets.xsl?'':sourceTemplate;usingAlmaDefault=true;
+      sourceTemplate=almaDefaultAssets.xsl;
+      sessionXsl=!options.requireUploadedSources && sourceTemplate===originalAssets.xsl ? '' : sourceTemplate;
+      usingAlmaDefault=!options.requireUploadedSources;
       sourceFragments.clear();almaDefaultAssets.fragments.forEach((value,key)=>sourceFragments.set(key,value));
       const fields=discoverFields(sampleXml);
       Object.assign(metadataTokens,almaDefaultAssets.metadata,fields);availableMetadataKeys=Object.keys(fields);
@@ -2735,7 +2761,7 @@
     const sourceQuestion = mount.querySelector(`[data-email-source-question][data-letter-question="${options.letterId}"]`);
     function showRegions(source) {
       if (options.beginnerMode) {
-        const labels = new Set(splitAlmaLabels(source + '\n' + almaDefaultAssets.xsl).map(node => node.label).filter(Boolean));
+        const labels = new Set(splitAlmaLabels(source + '\n' + (almaDefaultAssets?.xsl || '')).map(node => node.label).filter(Boolean));
         const buttons = [...labels].sort().map(label => {
           const button = document.createElement('button');
           button.type = 'button';
@@ -2755,7 +2781,8 @@
       const metadata = group.querySelector('.email-metadata-tools');
       metadata.innerHTML = metadataTools();
       group.querySelector('.email-condition-tools').innerHTML = conditionTools();
-      if (replaceBody) { field.value = defaultEmailBody; reset(); }
+      if (replaceBody) field.value = defaultEmailBody;
+      if (replaceBody || options.requireUploadedSources) reset();
       showRegions(sourceTemplate);
       field.dispatchEvent(new Event('input', {bubbles: true}));
     };
@@ -2764,6 +2791,25 @@
       const inputs = sourceQuestion.querySelector('[data-email-source-inputs]');
       const status = sourceQuestion.querySelector('[data-email-source-status]');
       const error = sourceQuestion.querySelector('[data-email-source-error]');
+      if (options.requireUploadedSources) {
+        const change = group.querySelector('[data-email-change-sources]');
+        const cancel = sourceQuestion.querySelector('[data-email-cancel-sources]');
+        function switchUploadStep(editingSources) {
+          syncSourceControls();
+          sourceQuestion.querySelectorAll('[data-email-source-file]').forEach(input => { input.value = ''; });
+          cancel.hidden = !editingSources;
+          sourceQuestion.querySelector('[data-email-replace-hint]').hidden = !editingSources;
+          sourceChoiceSubmitted = !editingSources;
+          syncSourceStep(selectedSourceLetter());
+          if (editingSources) sourceQuestion.querySelector('[data-email-source-file]').focus();
+          else editor.focus();
+        }
+        change.addEventListener('click', () => {
+          change.closest('details').open = false;
+          switchUploadStep(true);
+        });
+        cancel.addEventListener('click', () => switchUploadStep(false));
+      }
       for (const fileInput of sourceQuestion.querySelectorAll('[data-email-source-file]')) {
         fileInput.addEventListener('change', async () => {
           const file = fileInput.files?.[0];
@@ -2777,7 +2823,7 @@
             if (fileInput.files?.[0] !== file || textarea.value !== previous) return;
             textarea.value = content;
             textarea.dispatchEvent(new Event('input', {bubbles:true}));
-            status.textContent = file.name + ' loaded. Submit to open the editor.';
+            status.textContent = file.name + ' loaded.';
             status.hidden = false;
           } catch (_) { error.textContent = 'The selected file could not be read. Try again or paste its contents.'; error.hidden = false; }
           finally { sourceQuestion.dataset.emailFilesPending = String(Math.max(0, Number(sourceQuestion.dataset.emailFilesPending) - 1)); }
@@ -2797,7 +2843,11 @@
       sourceQuestion.querySelector('[data-email-apply-sources]').addEventListener('click', () => {
         try {
           if (Number(sourceQuestion.dataset.emailFilesPending || 0)) throw new Error('Please wait for the selected files to finish loading.');
-          applySessionSources(sourceQuestion.querySelector('[data-email-existing-xsl]').value, sourceQuestion.querySelector('[data-email-existing-xml]').value);
+          const xsl = sourceQuestion.querySelector('[data-email-existing-xsl]').value;
+          const xml = sourceQuestion.querySelector('[data-email-existing-xml]').value;
+          if (!options.requireUploadedSources || !sessionXsl || xsl.trim() !== sessionXsl || xml.trim() !== sessionXml) {
+            applySessionSources(xsl, xml, {preserveBody:options.requireUploadedSources});
+          }
           error.hidden = true;
           status.hidden = false;
           status.textContent = (sessionXsl ? 'Existing XSL' : 'Default XSL') + ' and ' + (sessionXml ? 'existing XML' : 'default XML') + ' are active for this letter.';
@@ -3030,7 +3080,9 @@
   function composeQuestions(markup, editorTemplate) {
     let html = editorTemplate.replace(/__LETTER_ID__/g, options.letterId);
     if (!options.beginnerMode) html = html.replace(/<aside data-delivery-tools\b[\s\S]*?<\/aside>/, '');
-    if (options.requireUploadedSources) html = html.replace('Replace With Alma Default XSL','Restore Uploaded XSL').replace('Replace the message with the original Alma default XSL. Undo restores your edits.','Restore the last successfully applied uploaded XSL. Undo restores your edits.');
+    if (options.requireUploadedSources) html = html.replace(/<button\b[^>]*data-email-alma-default[^>]*>[\s\S]*?<\/button>/,
+      '<button type="button" data-email-alma-default title="Restore the last uploaded template. Undo restores your edits.">Restore Uploaded XSL</button>'
+      + '<button type="button" data-email-change-sources>Change XSL or XML</button>');
     if (options.toolbarSourceUploads) html = html.replace(/(<button\b[^>]*data-email-alma-default[^>]*>[\s\S]*?<\/button>)/, '$1'
       + '<button type="button" class="email-toolbar-upload-button" data-email-toolbar-upload="xsl">Upload XSL</button>'
       + '<input type="file" hidden data-email-toolbar-file="xsl" accept=".xsl,.xslt,.xml,.txt" aria-label="Upload XSL file">'
@@ -3111,6 +3163,10 @@
       if (sourceChoiceMount) {
         const question = sourceChoiceMount.querySelector(sourceQuestionSelector);
         if (question) {
+          if (options.requireUploadedSources && emailEditor) {
+            question.querySelector('[data-email-cancel-sources]').hidden = true;
+            question.querySelector('[data-email-replace-hint]').hidden = true;
+          }
           question.querySelector('[data-email-use-sources]').value = options.requireUploadedSources ? 'yes' : 'no';
           question.querySelector('[data-email-use-sources]').setAttribute('aria-expanded', String(Boolean(options.requireUploadedSources)));
           question.querySelector('[data-email-source-inputs]').hidden = !options.requireUploadedSources;
@@ -3232,7 +3288,7 @@
   }
   // Saved letters share one setup and preview implementation; their modules
   // only name the source files and the XML samples they make available.
-  function registerSavedLetter({id, name, code, template, samples, previewFormat='print', beginnerMode=false, fieldNames, describeSource}) {
+  function registerSavedLetter({id, name, code, template, samples, previewFormat='print', beginnerMode=false, requireUploadedSources=false, fieldNames, describeSource}) {
     const folder='./letters/'+id+'/', templateFile=folder+template;
     const previewTemplates=[
       '<xsl:template name="generalStyle"><style>body {font-family:Arial,sans-serif;}</style></xsl:template>',
@@ -3248,7 +3304,7 @@
     ];
     const editor=create({
       letterId:id, defaultTemplateFile:templateFile, previewIncludeTemplates:previewTemplates.join(''),
-      beginnerMode, toolbarSourceUploads:beginnerMode, describeSource,
+      beginnerMode, requireUploadedSources, toolbarSourceUploads:beginnerMode && !requireUploadedSources, describeSource,
       fieldNames:beginnerMode ? {
         ...fieldNames,
         'xml-notification_data-user_for_printing-first_name':'Patron First Name',
@@ -3261,13 +3317,18 @@
     const previewSamples=Object.fromEntries(samples.map(([key,label,file])=>[key,{label,file:folder+file}]));
     window.letterModules=window.letterModules || {};
     window.letterModules[id]={
-      ...editor,previewFormat,
+      ...editor,previewFormat,requiresSourceUpload:requireUploadedSources,
       get defaultEmailBody(){return editor.defaultEmailBody;},
-      definition:{code,shortName:name,almaLetter:name,chunks:['shell','real-template-file'],templateFile},
+      definition:{code,shortName:name,almaLetter:requireUploadedSources ? 'Uploaded Letter' : name,chunks:['shell','real-template-file'],templateFile},
       previewSamples,
       getAllowedPreviewSamples(){return Object.keys(previewSamples);},
       getPreviewSampleLabel(key){const sample=previewSamples[key];return sample?{text:sample.label,ariaLabel:'Preview '+sample.label+' XML'}:null;},
-      validateState(state){return editor.validateMessage(state);},
+      validateState(state){
+        if (requireUploadedSources && (!editor.getSessionTemplate() || !editor.getSessionSampleXml())) {
+          return {fields:['existingXsl','existingXml'],message:'Upload or paste both XSL and XML to open the editor.'};
+        }
+        return editor.validateMessage(state);
+      },
       buildPreviewSafeXsl(source){
         const existing=new Set(Array.from(source.matchAll(/<xsl:template\b[^>]*\bname\s*=\s*["']([^"']+)["']/g),match=>match[1]));
         const missing=previewTemplates.filter(template=>!existing.has(template.match(/name="([^"]+)"/)[1])).join('');

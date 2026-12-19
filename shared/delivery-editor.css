@@ -1,4 +1,4 @@
-/* Shared simplified editor. The upload workspace keeps its full editor. */
+/* Shared simplified editor and upload setup. */
 body.delivery-beginner {
   background: #f4f7fb;
   --delivery-edge: #d3dfeb;
@@ -81,6 +81,43 @@ body.delivery-beginner .page {
 }
 .delivery-beginner #submit-button:hover { background: #00529c; }
 .delivery-beginner #reset-button { grid-column: 1 / -1; justify-self: start; font-size: .88rem; }
+.delivery-beginner .form-panel:has(.email-source-question:not([hidden])) > .field-grid:not(#letter-specific-questions) { grid-column: 1 / -1; }
+.delivery-beginner .form-panel:has(.email-source-question:not([hidden])) > .actions {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  margin: 0;
+}
+.delivery-beginner .form-panel:has(.email-source-question:not([hidden])) #submit-button::before { content: none; }
+.delivery-beginner .email-source-question {
+  min-width: 0;
+  padding: clamp(16px, 2vw, 28px);
+  background: white;
+  border: 1px solid var(--delivery-edge);
+  border-radius: 12px;
+  box-shadow: var(--delivery-shadow);
+}
+.email-source-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; justify-content: space-between; }
+.email-source-heading h2 { margin: 0; font-size: 1.25rem; }
+.email-source-heading button { background: transparent; color: var(--brand); cursor: pointer; border: none; text-decoration: underline; }
+.delivery-beginner .email-source-question p { margin: 0; line-height: 1.45; }
+.delivery-beginner .email-source-inputs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; margin: 12px 0 0; }
+.email-source-part { display: grid; gap: 12px; min-width: 0; }
+.email-source-part .field { min-width: 0; }
+.email-source-part input[type="file"], .email-source-part textarea { width: 100%; min-width: 0; border-radius: 8px; }
+.email-source-part input[type="file"] { padding: 7px; font-size: .9rem; }
+.email-source-part input::file-selector-button {
+  border: 0;
+  border-radius: 6px;
+  background: var(--brand-soft);
+  color: var(--brand);
+  padding: 7px 12px;
+  margin-right: 10px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.email-source-part input::file-selector-button:hover { background: #dbe9f7; }
 .delivery-beginner .email-editor-step { grid-column: 1 / -1; min-width: 0; }
 .delivery-beginner .email-message-field {
   display: grid;
@@ -308,6 +345,8 @@ body.delivery-beginner .page {
   .delivery-beginner #submit-button { padding-inline: 13px; }
 }
 @media (max-width: 760px) {
+  .delivery-beginner .email-source-inputs { grid-template-columns: minmax(0, 1fr); }
+  .email-source-part textarea { height: 104px; }
   .delivery-beginner .form-panel, [data-delivery-tools] { grid-template-columns: minmax(0, 1fr); }
   .delivery-beginner .delivery-method, .delivery-beginner #submit-button { grid-area: auto; }
   .delivery-beginner .eyebrow { display: none; }

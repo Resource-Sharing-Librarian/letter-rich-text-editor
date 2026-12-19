@@ -1,0 +1,113 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Upload simplified editor checks</title>
+<h1>Upload simplified editor checks</h1>
+<pre id="results">Loading…</pre>
+<iframe id="app" src="../index.html?letter=upload-xsl-xml" title="Editor under test" aria-hidden="true" style="width:100%;height:800px"></iframe>
+<script>
+(async () => {
+  const frame = document.querySelector('#app'), output = document.querySelector('#results');
+  let checks = 0;
+  function check(ok, message) {
+    if (!ok) throw new Error(message);
+    checks++;
+  }
+  async function wait(test, message) {
+    const end = Date.now() + 30000;
+    while (!test()) {
+      if (Date.now() >= end) throw new Error(message);
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
+  }
+  try {
+    const id = 'upload-xsl-xml';
+    await wait(() => frame.contentDocument?.querySelector('[name="letterType"]')?.value === id, 'The upload link did not open');
+    const doc = frame.contentDocument, win = frame.contentWindow;
+    const find = selector => doc.querySelector(selector);
+    const visible = node => !!node?.getClientRects().length;
+    const fire = (node, type) => node.dispatchEvent(new win.Event(type, {bubbles:true}));
+    const change = (field, value) => { field.value = value; fire(field, 'change'); };
+    const letter = find('[name="letterType"]'), signIn = find('[data-delivery-method]');
+    const submit = find('#submit-button'), code = find('#xsl-preview');
+    const setup = find('[data-email-source-question][data-letter-question="' + id + '"]');
+    const xsl = setup.querySelector('[data-email-existing-xsl]'), xml = setup.querySelector('[data-email-existing-xml]');
+    const step = find('[data-email-editor-step="' + id + '"]'), editor = step.querySelector('.email-message-editor');
+    check(visible(setup) && !visible(editor) && !visible(signIn) && !signIn.required, 'Only the upload setup appears initially');
+    const read = async name => (await fetch('../letters/analytics-letter/' + name)).text();
+    const [source, sample] = await Promise.all([read('alma-default.xsl'), read('sample.xml')]);
+    xsl.value = source;
+    fire(xsl, 'input');
+    submit.click();
+    check(!visible(editor) && !code.textContent.trim(), 'XSL alone cannot open the editor or export code');
+    xml.value = sample;
+    fire(xml, 'input');
+    submit.click();
+    await wait(() => visible(editor), 'The uploaded Analytics letter did not open');
+    check(doc.body.classList.contains('delivery-beginner') && submit.textContent === 'Preview letter'
+      && !code.textContent.trim(), 'The second step starts in the simplified writing view');
+    check(!visible(signIn) && !signIn.required && !step.querySelector('[data-email-insert^="download-link"]'),
+      'No Document Delivery setup or download controls appear');
+    const add = step.querySelector('[data-email-add-condition="if"]');
+    check(add && step.querySelectorAll('[data-email-add-condition]').length === 1
+      && !visible(step.querySelector('.email-advanced-conditions')), 'Only the simple IF insert is offered');
+    const report = step.querySelector('[data-email-variable-option="xml-notification_data-report_name"]');
+    check(report?.textContent.includes('Example Library Report'), 'The field picker uses the uploaded XML');
+
+    const paragraph = doc.createElement('p');
+    paragraph.textContent = 'Edited upload';
+    editor.append(paragraph);
+    editor.focus();
+    win.getSelection().collapse(editor, editor.childNodes.length);
+    fire(editor, 'input');
+    const existing = new Set(editor.querySelectorAll('.delivery-condition'));
+    add.closest('details').open = true;
+    add.click();
+    const rule = [...editor.querySelectorAll('.delivery-condition')].find(section => !existing.has(section));
+    check(visible(rule), 'The sidebar creates a new visual IF');
+    const field = rule.querySelector('[data-email-edit-condition-field]');
+    change(field, report.dataset.emailVariableOption);
+    check(field.value, 'The IF can use the uploaded report name');
+    const body = rule.querySelector('[data-email-section-body]');
+    body.textContent = 'Report available';
+    fire(body, 'input');
+    submit.click();
+    const preview = () => find('#rendered-preview[aria-busy="false"] .letter-document-frame[data-preview-ready="true"]');
+    await wait(preview, 'No preview appeared after editing');
+    const text = preview().contentDocument.body.textContent;
+    check(['Example Library Report','Edited upload','Report available'].every(value => text.includes(value)),
+      'Preview renders the source field, edited message and matching condition');
+    const parsed = new DOMParser().parseFromString(code.textContent, 'application/xml');
+    check(!parsed.querySelector('parsererror') && code.textContent.includes('Edited upload')
+      && [...parsed.getElementsByTagNameNS('http://www.w3.org/1999/XSL/Transform','if')].some(node =>
+        node.getAttribute('test').includes('report_name') && node.textContent.includes('Report available'))
+      && !code.textContent.includes('Example Library Report'), 'Export keeps the dynamic IF and excludes sample values');
+    check(!visible(code) && visible(find('#copy-xsl-button')) && !find('#copy-xsl-button').disabled,
+      'Preview offers copying without showing the code');
+    find('#delivery-back-to-edit').click();
+    check(visible(editor) && editor.contains(rule) && editor.textContent.includes('Edited upload'), 'Preview preserves the draft');
+    const menu = step.querySelector('.delivery-options');
+    menu.open = true;
+    menu.querySelector('[data-email-change-sources]').click();
+    check(visible(setup) && !visible(editor) && visible(setup.querySelector('[data-email-cancel-sources]')), 'Letter options reopens the upload form');
+    xml.value = sample.replace('Example Library Report', 'Revised report');
+    fire(xml, 'input');
+    submit.click();
+    check(visible(editor) && !visible(setup) && editor.textContent.includes('Edited upload'), 'Changing only the XML keeps edits');
+    submit.click();
+    await wait(preview, 'No preview appeared after changing sample data');
+    check(['Revised report','Edited upload','Report available'].every(value => preview().contentDocument.body.textContent.includes(value)),
+      'The updated preview uses the new sample and retains the custom rule');
+    find('#delivery-back-to-edit').click();
+    find('#reset-button').click();
+    await wait(() => !xsl.value && !xml.value && !visible(editor), 'Reset did not clear the upload');
+    change(letter, 'document-delivery-notification-letter');
+    check(visible(signIn) && signIn.required && !visible(setup), 'Document Delivery keeps its sign-in question');
+    change(letter, id);
+    check(visible(setup) && !visible(editor) && !signIn.required && !code.textContent.trim(),
+      'Switching back after reset requires a new pair of sources');
+    output.textContent = JSON.stringify({passed:true,checks}, null, 2);
+  } catch (error) {
+    output.textContent = JSON.stringify({passed:false,checks,error:error.message,stack:error.stack}, null, 2);
+  }
+})();
+</script>

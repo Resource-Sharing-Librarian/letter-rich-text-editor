@@ -21,7 +21,7 @@ for (const id of ids) {
   const isDelivery = id === 'document-delivery-notification-letter';
   const isUpload = id === 'upload-xsl-xml';
   assert.equal(module.previewFormat,'email');
-  assert.equal(Boolean(module.beginnerMode), !isUpload, id + ' must use the correct editor');
+  assert(module.beginnerMode, id + ' must use the simplified editor');
   assert.deepEqual(Array.from(module.stateFields),isDelivery ? ['emailBody','deliverySignIn'] : ['emailBody']);
   for (const hook of ['composeQuestions','initializeQuestions','handleFormSubmit','prepareEditorAssets','getUnchangedTemplate','applyTemplateReplacements']) assert.equal(typeof module[hook], 'function', `Missing shared editor hook: ${hook}`);
   const sources = [module.definition.templateFile, ...Object.values(module.previewSamples).map(sample=>sample.file)];
@@ -34,13 +34,14 @@ for (const id of ids) {
   assert.equal(questions.includes('data-email-insert="download-link'), isDelivery, id + ' must scope download inserts to Document Delivery');
   assert(questions.includes('data-email-editor-step='));
   assert.equal(Boolean(module.requiresSourceUpload), isUpload);
+  assert(questions.includes('data-delivery-tools') && questions.includes('data-email-add-condition="if"'), id + ' must offer the simplified tools');
+  assert(!questions.includes('email-advanced-conditions'), id + ' must hide advanced conditions');
   if (isUpload) {
     assert(questions.includes('data-email-source-file="xsl"') && questions.includes('data-email-source-file="xml"'));
-    assert(questions.includes('email-advanced-conditions'), 'The standalone upload workspace retains the full editor');
+    assert(questions.includes('data-email-change-sources') && questions.includes('Restore Uploaded XSL'));
   } else {
     assert(!questions.includes('data-email-source-question') && !questions.includes('data-email-use-sources'), id + ' must open directly for editing');
     assert(questions.includes('data-email-toolbar-upload="xsl"') && questions.includes('data-email-toolbar-upload="xml"'), id + ' must offer both uploads in the editor');
-    assert(!questions.includes('email-advanced-conditions'), id + ' must hide advanced conditions');
   }
   assert(!/name="(?:loginMethod|downloadLinkText|departmentEmail)"/.test(questions),'Obsolete setup questions stay removed');
   if (isDelivery) {
@@ -79,4 +80,4 @@ const sample = read('letters/document-delivery-notification-letter/sample-docume
 assert(sample.includes('<name>Odinson, Thor</name>'));
 assert(!/(Christopher|Sacramento|01CALS|::enc::|s3\.amazonaws)/i.test(sample),'Preview XML remains anonymized');
 for (const file of ['app.js','bootstrap.js','shared/email-editor.js','server.cjs']) new vm.Script(read(file),{filename:file});
-console.log('Validation passed (four simplified email letters, full upload workspace, independent assets, and reserved future-letter source folders).');
+console.log('Validation passed (four named letters and uploads use the simplified editor, independent assets, and reserved future-letter source folders).');
