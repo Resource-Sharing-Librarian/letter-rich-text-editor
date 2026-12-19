@@ -214,7 +214,8 @@
   }
 
   function almaLabelCaption(label) {
-    return readable(label.toLowerCase()).trim().replace(/\s+/g, ' ') + ' Label';
+    const words = label.replace(/([a-z])([A-Z])/g, '$1 $2');
+    return readable(words.toLowerCase()).trim().replace(/\s+/g, ' ') + ' Label';
   }
 
   function discoverFields(xmlText, includeContainers = false) {
@@ -326,6 +327,7 @@
       const caption = node.localName === 'call-template' ? 'Template: ' + readable(node.getAttribute('name') || '')
         : node.localName === 'variable' ? 'Variable: ' + readable(node.getAttribute('name') || '')
         : node.localName === 'img' ? 'Image: ' + (node.getAttribute('alt') || node.getAttribute('src') || 'Image')
+        : node.localName === 'element' ? options.describeSource?.(node) || 'Template: ' + readable(node.getAttribute('name') || node.localName)
         : 'Template: ' + readable(node.localName);
       const regionCall=node.localName==='call-template' && /^(head|header|letterHeader|lastFooter|footer|letterFooter|generalStyle|bodyStyleCss)$/.test(node.getAttribute('name'));
       sourceFragments.set(key, {linkText,markup: new XMLSerializer().serializeToString(node), label: value?.metadata || caption, path:value?.path, kind, hidden:regionCall || ['attribute','head','style'].includes(node.localName), details: value ? [] : sourceDetails(node)});
@@ -1158,13 +1160,20 @@
     return regions;
   }
 
-  function setupBeginnerTools(group, tools) {
+  function setupBeginnerTools(group) {
+    const tools = group.querySelector('[data-delivery-tools]');
     const sidebar = group.querySelector('.email-editor-inserts');
     if (window.matchMedia('(max-width: 930px)').matches) tools.querySelector('.delivery-info').open = false;
     const place = (target, selector) => tools.querySelector(target).append(...sidebar.querySelectorAll(selector));
     place('[data-fields]', '.email-metadata-tools');
     place('[data-conditions]', '.email-condition-tools');
-    place('[data-links]', '[data-email-insert="department-email"], [data-email-insert="custom-link"], [data-email-insert="hosted-image"], [data-email-insert="alma-logo"]');
+    place('[data-links]', '.email-link-tools button');
+    place('[data-links]', '.email-misc-tools button');
+    if (options.downloadHint) {
+      const hint = document.createElement('p');
+      hint.textContent = options.downloadHint;
+      tools.querySelector('[data-links]').before(hint);
+    }
     place('[data-barcodes]', '.email-barcode-tools button');
     place('[data-dates]', '.email-date-tools button');
     sidebar.replaceChildren(tools);
@@ -1195,7 +1204,7 @@
     if (!editor) return;
     emailEditor = editor;
     const group = editor.closest('fieldset');
-    if (options.beginnerMode) setupBeginnerTools(group, mount.querySelector('[data-delivery-tools]'));
+    if (options.beginnerMode) setupBeginnerTools(group);
     function refreshDateExamples() {
       for (const node of group.querySelectorAll('[data-email-insert], .email-date-token')) {
         const token = node.dataset.emailInsert || node.dataset.emailToken;
@@ -1556,7 +1565,9 @@
     function simpleRuleFor(node) {
       const source = sectionSource(node);
       const choice = source.sectionTag === 'choose';
-      if (choice && (node.children.length !== 2 || sectionSource(node.children[0])?.sectionTag !== 'when' || sectionSource(node.children[1])?.sectionTag !== 'otherwise')) return null;
+      if (choice && (node.children.length < 1 || node.children.length > 2
+        || sectionSource(node.children[0])?.sectionTag !== 'when'
+        || (node.children.length === 2 && sectionSource(node.children[1])?.sectionTag !== 'otherwise'))) return null;
       if (!choice && source.sectionTag !== 'if') return null;
       const primary = choice ? node.children[0] : node;
       let rule = primary.condition || primary.ruleCondition || sectionSource(primary).editableCondition;
@@ -1723,8 +1734,10 @@
       simpleSections.set(section, () => {
         const children = readNodes(body);
         if (!changed && node.section && Boolean(other) === Boolean(alternative)) {
-          if (!alternative) return {...node,children};
-          return {...node,children:[{...primary,children},{...alternative,children:readNodes(other)}]};
+          if (primary === node) return {...node,children};
+          const branches = [{...primary,children}];
+          if (alternative) branches.push({...alternative,children:readNodes(other)});
+          return {...node,children:branches};
         }
         if (!other) return {condition:current,children};
         return {branch:'choose', children:[
@@ -2730,7 +2743,9 @@
           button.textContent = almaLabelCaption(label);
           return button;
         });
-        group.querySelector('[data-delivery-labels]').replaceChildren(...buttons);
+        const labelList = group.querySelector('[data-delivery-labels]');
+        labelList.replaceChildren(...buttons);
+        labelList.closest('details').hidden = buttons.length === 0;
       }
       const regions = detectTemplateRegions(source);
       for (const region of ['header','footer']) group.querySelector(`[data-email-template-region="${region}"]`).hidden = !regions[region] || omittedRegions[region];
@@ -3014,6 +3029,7 @@
 
   function composeQuestions(markup, editorTemplate) {
     let html = editorTemplate.replace(/__LETTER_ID__/g, options.letterId);
+    if (!options.beginnerMode) html = html.replace(/<aside data-delivery-tools\b[\s\S]*?<\/aside>/, '');
     if (options.requireUploadedSources) html = html.replace('Replace With Alma Default XSL','Restore Uploaded XSL').replace('Replace the message with the original Alma default XSL. Undo restores your edits.','Restore the last successfully applied uploaded XSL. Undo restores your edits.');
     if (options.toolbarSourceUploads) html = html.replace(/(<button\b[^>]*data-email-alma-default[^>]*>[\s\S]*?<\/button>)/, '$1'
       + '<button type="button" class="email-toolbar-upload-button" data-email-toolbar-upload="xsl">Upload XSL</button>'
@@ -3021,10 +3037,13 @@
       + '<button type="button" class="email-toolbar-upload-button" data-email-toolbar-upload="xml">Upload XML</button>'
       + '<input type="file" hidden data-email-toolbar-file="xml" accept=".xml,.txt" aria-label="Upload XML file">'
       + '<p data-email-toolbar-upload-status role="status" hidden></p><p data-email-toolbar-upload-error role="alert" hidden></p>');
+    const miscInserts = options.beginnerMode ? ['alma-logo','hosted-image']
+      : [...Object.keys(miscTokens), 'alma-logo', 'hosted-image', 'shipping-label', 'return-label'];
+    const linkInserts = options.beginnerMode ? options.downloadInserts || [] : Object.keys(options.linkTokens || {});
     const tools = [
       ['email-metadata-tools', 'Insert metadata', Object.keys(metadataTokens)],
-      ['email-misc-tools', 'Insert misc.', [...Object.keys(miscTokens), 'alma-logo', 'hosted-image', 'shipping-label', 'return-label']],
-      ['email-link-tools', 'Insert links', [...Object.keys(options.linkTokens || {}), 'department-email', 'custom-link']],
+      ['email-misc-tools', 'Insert misc.', miscInserts],
+      ['email-link-tools', 'Insert links', [...linkInserts, 'department-email', 'custom-link']],
       ['email-barcode-tools', 'Insert barcodes', Object.keys(barcodeTokens)],
       ['email-date-tools', 'Insert dates', Object.keys(dateTokens)]
     ];
@@ -3046,6 +3065,7 @@
   }
 
   return {
+    beginnerMode: Boolean(options.beginnerMode),
     previewFormat: 'email',
     buildPreviewDocument(xmlText,state,xslText){return buildFallbackPreview(xmlText,state,xslText,{documentMode:true});},
     stateFields: ['emailBody'],
@@ -3212,7 +3232,7 @@
   }
   // Saved letters share one setup and preview implementation; their modules
   // only name the source files and the XML samples they make available.
-  function registerSavedLetter({id, name, code, template, samples, previewFormat='print'}) {
+  function registerSavedLetter({id, name, code, template, samples, previewFormat='print', beginnerMode=false, fieldNames, describeSource}) {
     const folder='./letters/'+id+'/', templateFile=folder+template;
     const previewTemplates=[
       '<xsl:template name="generalStyle"><style>body {font-family:Arial,sans-serif;}</style></xsl:template>',
@@ -3226,7 +3246,18 @@
       '<xsl:template name="mainTableStyleCss">border-collapse:collapse;</xsl:template>',
       ...['senderReceiver','mailReason','recordTitle','listStyleCss'].map(name=>'<xsl:template name="'+name+'"/>')
     ];
-    const editor=create({letterId:id,defaultTemplateFile:templateFile,previewIncludeTemplates:previewTemplates.join('')});
+    const editor=create({
+      letterId:id, defaultTemplateFile:templateFile, previewIncludeTemplates:previewTemplates.join(''),
+      beginnerMode, toolbarSourceUploads:beginnerMode, describeSource,
+      fieldNames:beginnerMode ? {
+        ...fieldNames,
+        'xml-notification_data-user_for_printing-first_name':'Patron First Name',
+        'xml-notification_data-user_for_printing-last_name':'Patron Last Name',
+        'xml-notification_data-organization_unit-name':'Library Name',
+        'xml-notification_data-general_data-letter_name':'Letter Name',
+        'xml-notification_data-general_data-current_date':'Current Date'
+      } : undefined
+    });
     const previewSamples=Object.fromEntries(samples.map(([key,label,file])=>[key,{label,file:folder+file}]));
     window.letterModules=window.letterModules || {};
     window.letterModules[id]={

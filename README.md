@@ -10,11 +10,11 @@ Run `npm start` in this folder, or run `start-editor.ps1`. Open http://localhost
 
 ## Current workflow
 
-The first letter choice is **Upload XSL and XML**: supply both sources and click **Submit** to open the editor. Choosing **Document Delivery Notification Letter** opens its editor immediately. Its **Upload XSL** and **Upload XML** bubbles sit beside **Replace With Alma Default XSL**. XSL uploads load a replacement message; XML uploads refresh variables and sample values while preserving message edits. Use **Generate XSL** for code and a preview.
+Choose any of the four named letters to start editing immediately. Use the letter tools to insert fields, links and simple IF conditions. **Letter options** lets you upload XSL to replace the message, upload XML to refresh sample values while keeping edits, or restore the Alma default.
 
-Document Delivery retains its custom starting message, original Alma default XSL, anonymized XML, header/footer support, and the current editing tools. Those tools include variables, labels, editable conditions, links, Email, Logo, hosted Image, Shipping Label, Return Label, barcodes, dynamic date examples, formatting, and tables.
+Only **Document Delivery Notification Letter** requires a sign-in choice for its download link. It retains its custom starting message and separate Alma default. Choose **Preview letter** to review the result, then **Copy XSL for Alma**. **View XSL** displays the code if you want to inspect it.
 
-Analytics, API Based, and Automatic Loans Renew Notice each start from the supplied, unchanged Alma XSL in their `alma-default.xsl`, with an anonymized `sample.xml` preserving the uploaded XML's element structure. Their two setup questions use the shared editor: select the letter, choose whether to provide existing XSL/XML (No initially), then Submit to edit and Generate XSL to preview. Raw supplied `.txt` files remain local and are ignored by Git. Analytics supports its optional deep link, API Based supports HTML stored in its message field, and Automatic Loans Renew Notice repeats its loan table rows from the XML.
+Analytics, API Based, and Automatic Loans Renew Notice each start from the supplied Alma `alma-default.xsl` and anonymized `sample.xml`. The editor preserves the optional Analytics report link, the API message with its HTML, and the loan table that repeats for each renewed item. Raw supplied `.txt` files remain local and are ignored by Git.
 
 ## Starting over with other letters
 

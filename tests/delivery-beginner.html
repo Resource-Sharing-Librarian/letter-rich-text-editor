@@ -48,6 +48,9 @@
     const downloadButtons = step.querySelectorAll('[data-email-insert^="download-link"]');
     check(downloadButtons.length === 1 && downloadButtons[0].dataset.emailInsert === 'download-link',
       'One download insert follows the chosen sign-in method');
+    const fieldNames = [...step.querySelectorAll('[data-email-variable-option] .email-variable-name')].map(node => node.textContent);
+    check(['Patron First Name', 'Patron Last Name'].every(name => fieldNames.includes(name)),
+      'The field picker offers both patron names');
     change(method, 'local');
     await preview('local');
     find('#delivery-back-to-edit').click();
@@ -166,9 +169,21 @@
     find('#delivery-back-to-edit').click();
     change(letter, 'analytics-letter');
     check(!visible(method) && !method.required, 'The download sign-in choice is specific to Document Delivery');
-    check(!doc.body.classList.contains('delivery-beginner')
-      && visible(find('[data-letter-question="analytics-letter"] [data-email-use-sources]'))
-      && !visible(find('[data-email-editor-step="analytics-letter"]')), 'Analytics still opens with its regular setup question');
+    const analytics = find('[data-email-editor-step="analytics-letter"]');
+    check(doc.body.classList.contains('delivery-beginner') && visible(analytics) && !visible(step)
+      && !analytics.querySelector('[data-email-insert^="download-link"]')
+      && !find('[data-email-source-question][data-letter-question="analytics-letter"]'),
+      'Analytics opens directly in the simplified editor without download options');
+    change(letter, 'upload-xsl-xml');
+    const upload = find('[data-email-source-question][data-letter-question="upload-xsl-xml"]');
+    check(!doc.body.classList.contains('delivery-beginner') && !visible(analytics)
+      && visible(upload.querySelector('[data-email-existing-xsl]')) && visible(upload.querySelector('[data-email-existing-xml]'))
+      && !visible(find('[data-email-editor-step="upload-xsl-xml"]')) && !method.required,
+      'The standalone upload workspace still opens with its source fields');
+    change(letter, id);
+    check(visible(editor) && visible(method) && method.required && !method.value && !visible(upload)
+      && find('#submit-button').textContent === 'Preview letter',
+      'Returning from the upload workspace restores the required Document Delivery choice');
     output.textContent = JSON.stringify({passed:true, checks:checks.length}, null, 2);
   } catch (error) {
     output.textContent = JSON.stringify({passed:false, checks:checks.length, error:error.message, stack:error.stack}, null, 2);

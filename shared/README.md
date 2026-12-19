@@ -10,15 +10,13 @@ Unchanged imported messages preserve the original stylesheet and its formatting,
 
 Imported HTML message fields (`xsl:value-of` with `disable-output-escaping="yes"`), including API Based Letter's Message, display a larger Message from XML card with sanitized sample content. The card remains an atomic source bubble: guidance and sample text never replace the dynamic XSL in exports. Delete the card to write a replacement message.
 
-Document Delivery offers separate Local/LDAP, SAML, and CAS download link inserts. Each uses its own XML URL, and its display text stays editable. `legacyLinkTokens` keeps older saved generic download-link inserts readable without showing the old button.
-
-Document Delivery uses this component now. Its link inserts, XML mappings, and XSL replacements stay in its own folder. General email letters do not inherit those settings or the download insert.
+Document Delivery alone requires a choice of Local/LDAP, SAML, or CAS. The selected method determines the download link and the XML URL it uses. Its link inserts, XML mappings, and XSL replacements stay in its own folder.
 
 Its starting `document-delivery-notification-letter.xsl` is the user-authored message supplied on December 11, 2026: separate patron names, three conditional metadata lines, all three editable login links, the campus-selection note, availability/accessibility text, and editable Email placeholders. The separate `alma-default.xsl` remains the original Alma version used by the replacement button. Imported generated name/link inserts retain their familiar editor bubbles; normalized blank-field conditions remain editable.
 
 ## Adding another email letter
 
-All future letters use this editor and the same two starting questions: the global **Letter to Customize** selector and **Do you want to use existing XSL and XML?** No is selected by default. Users click **Submit** before the editor appears, then **Generate XSL** after editing. The shared component owns this workflow; do not copy Document Delivery's setup logic or add its old login/email questions.
+For a saved email letter, use `EmailEditor.registerSavedLetter` with `beginnerMode:true` and `previewFormat:'email'`. See the Analytics module for an example. The editor opens on selection, offers uploads and restore under **Letter options**, and uses **Preview letter** to show the result. Use `fieldNames` to suggest commonly used fields and `describeSource` to name protected template sections.
 
 Keep each letter's supplied Alma default XSL and example XML in its own folder. Initially use the Alma XSL as both the starting message and the replacement-button source. Add its ID and selector entry as usual. Its `questions.html` needs only:
 

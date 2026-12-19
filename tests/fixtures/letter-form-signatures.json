@@ -219,24 +219,6 @@
             {
               "tag": "button",
               "attributes": {
-                "data-email-insert": "patron-first-name",
-                "title": "notification_data/user_for_printing/first_name or notification_data/receivers/receiver[1]/user/first_name",
-                "type": "button"
-              },
-              "text": "Patron First Name"
-            },
-            {
-              "tag": "button",
-              "attributes": {
-                "data-email-insert": "patron-last-name",
-                "title": "notification_data/user_for_printing/last_name or notification_data/receivers/receiver[1]/user/last_name",
-                "type": "button"
-              },
-              "text": "Patron Last Name"
-            },
-            {
-              "tag": "button",
-              "attributes": {
                 "data-email-insert": "alma-logo",
                 "title": "",
                 "type": "button"
@@ -255,47 +237,11 @@
             {
               "tag": "button",
               "attributes": {
-                "data-email-insert": "shipping-label",
+                "data-email-insert": "download-link",
                 "title": "",
                 "type": "button"
               },
-              "text": "Shipping Label"
-            },
-            {
-              "tag": "button",
-              "attributes": {
-                "data-email-insert": "return-label",
-                "title": "",
-                "type": "button"
-              },
-              "text": "Return Label"
-            },
-            {
-              "tag": "button",
-              "attributes": {
-                "data-email-insert": "download-link-local",
-                "title": "",
-                "type": "button"
-              },
-              "text": "Local/LDAP Download Link"
-            },
-            {
-              "tag": "button",
-              "attributes": {
-                "data-email-insert": "download-link-saml",
-                "title": "",
-                "type": "button"
-              },
-              "text": "SAML Download Link"
-            },
-            {
-              "tag": "button",
-              "attributes": {
-                "data-email-insert": "download-link-cas",
-                "title": "",
-                "type": "button"
-              },
-              "text": "CAS Download Link"
+              "text": "Download link"
             },
             {
               "tag": "button",
@@ -890,7 +836,7 @@
               "text": ""
             }
           ],
-          "markupHash": "2157777180f429ea7e58a4ce2b7a8a775794def04ec1d9526e05a58ceec1f173"
+          "markupHash": "cb71a138c7f05b5c104dfd9532943f0a1eb0602fb18c776c186c331750754298"
         }
       ],
       "previewButtons": [

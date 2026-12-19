@@ -102,6 +102,8 @@
   const editor = window.EmailEditor.create({
     letterId: 'document-delivery-notification-letter', metadataTokens, miscTokens,
     beginnerMode:true, prepareStarter,
+    downloadInserts:['download-link'],
+    downloadHint:'The download link uses the sign-in method you choose above.',
     prepareUpload(nodes) {
       // A saved letter can be reopened at a different campus. Bind a single
       // generated download link to the new choice, keeping its edited caption.
@@ -212,7 +214,6 @@
   window.letterModules = window.letterModules || {};
   window.letterModules['document-delivery-notification-letter'] = {
     ...editor,
-    beginnerMode:true,
     stateFields: [...editor.stateFields, 'deliverySignIn'],
     get defaultEmailBody() { return editor.defaultEmailBody; },
     getUnchangedTemplate(state) { return selectSignInRows(editor.getUnchangedTemplate(state), state); },

@@ -1213,7 +1213,7 @@ async function renderTransformedOutput(xslText, state) {
   }
 }
 
-// Document Delivery reuses the normal preview, clipboard and download controls.
+// Simplified editors reuse the normal preview, clipboard and download controls.
 // Moving them leaves one source of truth for the exact XSL being reviewed.
 function syncDeliveryMode(enabled) {
   if (document.body.classList.contains('delivery-beginner') === enabled) return;
@@ -1263,6 +1263,7 @@ function closeDeliveryPreview() {
 async function renderDeliveryPreview(state) {
   const version = ++deliveryPreviewVersion;
   deliveryReturn = {focus: document.activeElement, top: window.scrollY};
+  document.querySelector('#delivery-export-letter').textContent = getLetterDefinition(state.letterType).almaLetter;
   showDeliveryReminders();
   document.body.classList.add('delivery-previewing');
   document.querySelector('#preview-heading').focus({preventScroll: true});

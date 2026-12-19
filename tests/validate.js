@@ -18,8 +18,11 @@ vm.runInContext(read('shared/email-editor.js'),context);
 for (const id of ids) {
   vm.runInContext(read(`letters/${id}/letter-module.js`),context);
   const module = context.window.letterModules[id];
+  const isDelivery = id === 'document-delivery-notification-letter';
+  const isUpload = id === 'upload-xsl-xml';
   assert.equal(module.previewFormat,'email');
-  assert.deepEqual(Array.from(module.stateFields),id==='document-delivery-notification-letter' ? ['emailBody','deliverySignIn'] : ['emailBody']);
+  assert.equal(Boolean(module.beginnerMode), !isUpload, id + ' must use the correct editor');
+  assert.deepEqual(Array.from(module.stateFields),isDelivery ? ['emailBody','deliverySignIn'] : ['emailBody']);
   for (const hook of ['composeQuestions','initializeQuestions','handleFormSubmit','prepareEditorAssets','getUnchangedTemplate','applyTemplateReplacements']) assert.equal(typeof module[hook], 'function', `Missing shared editor hook: ${hook}`);
   const sources = [module.definition.templateFile, ...Object.values(module.previewSamples).map(sample=>sample.file)];
   for (const file of sources) {
@@ -27,11 +30,23 @@ for (const id of ids) {
     assert(fs.existsSync(path.join(root,file)),`Missing source: ${file}`);
   }
   const questions = module.composeQuestions(read(`letters/${id}/questions.html`),read('shared/email-editor.html'));
-  assert.equal(questions.includes('data-delivery-method required'),id==='document-delivery-notification-letter');
+  assert.equal(questions.includes('data-delivery-method'), isDelivery, id + ' must scope the sign-in choice to Document Delivery');
+  assert.equal(questions.includes('data-email-insert="download-link'), isDelivery, id + ' must scope download inserts to Document Delivery');
   assert(questions.includes('data-email-editor-step='));
-  assert(module.requiresSourceUpload ? questions.includes('data-email-source-file="xsl"') && questions.includes('data-email-source-file="xml"') : id==='document-delivery-notification-letter' ? questions.includes('data-email-toolbar-upload="xsl"') && questions.includes('data-email-toolbar-upload="xml"') : questions.includes('Do you want to use existing XSL and XML?'));
-  assert(!/name="(?:loginMethod|downloadLinkText|departmentEmail)"/.test(questions),'Only the shared source setup is used');
-  if (id==='document-delivery-notification-letter') assert(read(`letters/${id}/alma-default.xsl`).includes('<xsl:stylesheet'),'The separate Alma default is preserved');
+  assert.equal(Boolean(module.requiresSourceUpload), isUpload);
+  if (isUpload) {
+    assert(questions.includes('data-email-source-file="xsl"') && questions.includes('data-email-source-file="xml"'));
+    assert(questions.includes('email-advanced-conditions'), 'The standalone upload workspace retains the full editor');
+  } else {
+    assert(!questions.includes('data-email-source-question') && !questions.includes('data-email-use-sources'), id + ' must open directly for editing');
+    assert(questions.includes('data-email-toolbar-upload="xsl"') && questions.includes('data-email-toolbar-upload="xml"'), id + ' must offer both uploads in the editor');
+    assert(!questions.includes('email-advanced-conditions'), id + ' must hide advanced conditions');
+  }
+  assert(!/name="(?:loginMethod|downloadLinkText|departmentEmail)"/.test(questions),'Obsolete setup questions stay removed');
+  if (isDelivery) {
+    assert(questions.includes('data-delivery-method required'), 'Document Delivery must require a sign-in method');
+    assert(read(`letters/${id}/alma-default.xsl`).includes('<xsl:stylesheet'),'The separate Alma default is preserved');
+  }
   if(['analytics-letter','api-based-letter','automatic-loans-renew-notice'].includes(id)) {
     const xml=read(`letters/${id}/sample.xml`);
     assert(module.definition.templateFile.endsWith('/alma-default.xsl'),'New letters start with the supplied Alma XSL');
@@ -64,4 +79,4 @@ const sample = read('letters/document-delivery-notification-letter/sample-docume
 assert(sample.includes('<name>Odinson, Thor</name>'));
 assert(!/(Christopher|Sacramento|01CALS|::enc::|s3\.amazonaws)/i.test(sample),'Preview XML remains anonymized');
 for (const file of ['app.js','bootstrap.js','shared/email-editor.js','server.cjs']) new vm.Script(read(file),{filename:file});
-console.log('Validation passed (Document Delivery, upload workspace, shared editor, independent assets, and reserved future-letter source folders).');
+console.log('Validation passed (four simplified email letters, full upload workspace, independent assets, and reserved future-letter source folders).');

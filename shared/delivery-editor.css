@@ -1,4 +1,4 @@
-/* Document Delivery pilot. The rest of the letter catalog keeps the full editor. */
+/* Shared simplified editor. The upload workspace keeps its full editor. */
 body.delivery-beginner {
   background: #f4f7fb;
   --delivery-edge: #d3dfeb;
@@ -43,6 +43,11 @@ body.delivery-beginner .page {
 .delivery-beginner #letter-specific-questions, .delivery-beginner .form-panel > .actions { display: contents; }
 .delivery-beginner .form-panel > .field-grid:not(#letter-specific-questions) { grid-area: 1 / 1; }
 .delivery-beginner .delivery-method { grid-area: 1 / 2; }
+@media (min-width: 761px) {
+  .delivery-beginner .form-panel:not(:has(.delivery-method:not([hidden]))) > .field-grid:not(#letter-specific-questions) {
+    grid-column: 1 / 3;
+  }
+}
 .delivery-beginner .form-panel label.field:has(> select) { min-width: 0; gap: 7px; }
 .delivery-beginner .form-panel label.field > span { color: #2b4968; font-size: .9rem; font-weight: 600; }
 .delivery-method small { margin-left: 5px; font-weight: 400; color: #596f87; }
@@ -171,6 +176,16 @@ body.delivery-beginner .page {
 }
 .delivery-beginner .email-message-editor { padding: 18px 24px; font: 1rem/1.55 "Segoe UI", Arial, sans-serif; }
 .delivery-beginner .email-message-editor [data-email-token] { border-radius: 6px; }
+.delivery-beginner .email-message-editor .email-xml-message-token {
+  background: #fff6eb;
+  border: 1px solid #f4cb9e;
+  border-left: 3px solid var(--accent);
+  border-radius: 8px;
+  color: #74400b;
+  padding: 14px 16px;
+}
+.delivery-beginner .email-xml-message-token .email-xml-message-help { color: #67461f; font-size: .875rem; }
+.delivery-beginner .email-xml-message-sample { border: 1px solid #f3d7b8; }
 .delivery-beginner .email-message-editor [contenteditable] { scroll-margin-top: 105px; }
 
 /* Keep the four writing tools within reach without revealing code. */

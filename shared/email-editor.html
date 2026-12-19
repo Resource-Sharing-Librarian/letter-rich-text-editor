@@ -1,6 +1,40 @@
   <fieldset class="field email-message-field field-wide" data-letter-question="__LETTER_ID__">
     <legend id="email-message-label">Email message</legend>
     <p id="email-message-help">Write the message that appears between your library header and footer. Metadata inserts show only the value from the request. Add labels separately. Use a condition to hide a variable's entire line when it is empty. Edit the condition bubbles to choose when a section appears. Type and format its message below the bubbles. Hover over metadata to see a sample value.</p>
+    <aside data-delivery-tools aria-label="Letter tools" hidden>
+      <details class="delivery-info" name="__LETTER_ID__-insert" open>
+        <summary>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4H5v16h3M16 4h3v16h-3M9 12h6m-3-3v6"/></svg>
+          Insert information
+        </summary>
+        <p>Click in your letter, then choose a field. The examples come from this letter’s sample data.</p>
+        <div data-fields></div>
+        <details class="delivery-extra"><summary>Today’s date</summary><div data-dates></div></details>
+      </details>
+      <details class="delivery-visibility" name="__LETTER_ID__-insert">
+        <summary>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h6v14h5M9 7h11m-3-3 3 3-3 3M14 16l3 3-3 3"/></svg>
+          Show or hide content
+        </summary>
+        <div data-conditions></div>
+      </details>
+      <details class="delivery-labels" name="__LETTER_ID__-insert">
+        <summary>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h9l9 9-8 8-10-10z"/><circle cx="8" cy="8.5" r="1.2"/></svg>
+          Insert Alma labels
+        </summary>
+        <p>Alma fills these in using the wording in your library’s Labels table.</p>
+        <div data-delivery-labels></div>
+      </details>
+      <details class="delivery-links" name="__LETTER_ID__-insert">
+        <summary>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 15l6-6M8.5 10l-3 3a4 4 0 0 0 5.5 5.8l3-3M10 8l3-3a4 4 0 0 1 5.8 5.5l-3 3"/></svg>
+          Insert links &amp; images
+        </summary>
+        <div data-links></div>
+        <details class="delivery-extra"><summary>Barcodes</summary><div data-barcodes></div></details>
+      </details>
+    </aside>
     <div class="email-editor-inserts">
     <div class="email-editor-tokens email-metadata-tools" role="group" aria-label="Insert metadata">
       <h3 class="email-tools-heading">Insert metadata</h3>

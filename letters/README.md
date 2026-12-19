@@ -12,4 +12,4 @@ To add a letter:
 4. Add its ID to `registry.js` and its option to `index.html`.
 5. Add its form/output baselines and run `npm test`. Update the scope assertion in `tests/validate.js` when enabling additional letters.
 
-Document Delivery opens its editor immediately and offers Upload XSL / Upload XML beside its Alma-default action. The Upload XSL and XML workspace is the first menu choice and requires both sources before Submit opens the editor. Do not restore the old print-specific question sets. Each letter starts with its supplied Alma default; custom starting wording can be added separately later.
+All four named letters open the simplified editor immediately and offer uploads and restore under **Letter options**. Only Document Delivery asks for a sign-in method. The **Upload XSL and XML** workspace is the first menu choice and requires both sources before **Submit** opens the advanced editor.

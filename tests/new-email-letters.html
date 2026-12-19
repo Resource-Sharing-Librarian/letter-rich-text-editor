@@ -1,29 +1,47 @@
 <!doctype html><meta charset="utf-8"><title>New email letter checks</title>
 <h1>New email letter checks</h1><pre id="results">Loading…</pre>
-<iframe id="app" src="../index.html" title="Editor under test" aria-hidden="true" style="width:100%;height:800px"></iframe>
+<iframe id="app" src="../index.html?letter=analytics-letter" title="Editor under test" aria-hidden="true" style="width:100%;height:800px"></iframe>
 <script>
 (async()=>{
  const checks=[],rows=[],frame=document.querySelector('#app'),output=document.querySelector('#results');
  const assert=(ok,label)=>{if(!ok)throw Error(label);checks.push(label);};
  const wait=async(test,label)=>{const end=Date.now()+60000;while(!test()){if(Date.now()>end)throw Error(label);await new Promise(r=>setTimeout(r,50));}};
  try{
-  let previous=null;
+  await wait(()=>frame.contentDocument?.body?.classList.contains('delivery-beginner'),'Analytics direct link did not open the simplified editor');
+  const win=frame.contentWindow,doc=frame.contentDocument,form=doc.querySelector('#builder-form');
+  const letter=form.elements.letterType,signIn=form.querySelector('[data-delivery-method]');
+  const submit=doc.querySelector('#submit-button'),back=doc.querySelector('#delivery-back-to-edit');
+  const copy=doc.querySelector('#copy-xsl-button'),code=doc.querySelector('#xsl-preview');
+  const visible=node=>!!node?.getClientRects().length;
+  const fire=(node,type)=>node.dispatchEvent(new win.Event(type,{bubbles:true}));
+  const change=(input,value)=>{input.value=value;fire(input,'change');};
+  assert(letter.value==='analytics-letter','Analytics opens directly from the test URL');
+  async function openPreview(id){
+   const old=doc.querySelector('.letter-document-frame');
+   submit.click();
+   await wait(()=>doc.querySelector('#rendered-preview[aria-busy="false"] .letter-document-frame[data-preview-ready="true"]')
+    &&doc.querySelector('.letter-document-frame')!==old,id+': preview');
+   assert(visible(back)&&visible(copy)&&!copy.disabled&&!visible(code),id+': preview offers editing and copying with code collapsed');
+   assert(doc.querySelector('#delivery-export').textContent.includes(letter.selectedOptions[0].textContent.trim()),id+': export names the selected Alma letter');
+   return doc.querySelector('.letter-document-frame').contentDocument;
+  }
   for(const id of ['analytics-letter','api-based-letter','automatic-loans-renew-notice']){
-   if(previous){frame.src='../index.html?email-check='+id;await wait(()=>frame.contentDocument!==previous&&frame.contentWindow.getTemplateText,'Fresh editor startup');}
-   else await wait(()=>frame.contentWindow.getTemplateText,'Editor startup');
-   const win=frame.contentWindow,doc=frame.contentDocument,form=doc.querySelector('#builder-form');previous=doc;
+   if(letter.value!==id)change(letter,id);
    const source=await(await fetch('../letters/'+id+'/alma-default.xsl')).text(),xml=await(await fetch('../letters/'+id+'/sample.xml')).text(),module=win.letterModules[id];
-   form.elements.letterType.value=id;form.elements.letterType.dispatchEvent(new win.Event('change',{bubbles:true}));
-   const step=doc.querySelector('[data-email-editor-step="'+id+'"]');assert(step.hidden,id+': setup must be submitted before editing');
-   const question=doc.querySelector('[data-email-source-question][data-letter-question="'+id+'"]');assert(question.querySelector('[data-email-use-sources]').value==='no',id+': No defaults selected');
-   doc.querySelector('#submit-button').click();await wait(()=>!step.hidden,id+': editor opens');
-   assert(step.querySelector('.email-message-editor').textContent.trim(),id+': imports supplied XSL');
-   doc.querySelector('#submit-button').click();await wait(()=>doc.querySelector('#rendered-preview').getAttribute('aria-busy')==='false'&&doc.querySelector('.letter-document-frame')?.dataset.previewReady==='true',id+': preview');
-   let preview=doc.querySelector('.letter-document-frame').contentDocument;
+   const step=doc.querySelector('[data-email-editor-step="'+id+'"]'),editor=step.querySelector('.email-message-editor');
+   assert(visible(editor)&&doc.body.classList.contains('delivery-beginner')&&submit.textContent==='Preview letter',id+': opens directly in the simplified editor');
+   assert(!visible(signIn)&&!signIn.required&&!step.querySelector('[data-email-insert^="download-link"]'),id+': no Document Delivery sign-in or download controls');
+   assert(!visible(doc.querySelector('[data-email-source-question][data-letter-question="'+id+'"]')),id+': no source setup required');
+   const options=step.querySelector('[data-email-alma-default]').closest('details');
+   assert(options&&options.querySelector('[data-email-toolbar-upload="xsl"]')&&options.querySelector('[data-email-toolbar-upload="xml"]'),id+': letter options include uploads and restore');
+   assert(step.querySelectorAll('[data-email-add-condition]').length===1&&!visible(step.querySelector('.email-advanced-conditions')),id+': only simple conditions are offered');
+   assert(editor.textContent.trim(),id+': imports supplied XSL');
+   let preview=await openPreview(id);
    assert(!/Preview unavailable/.test(preview.body.textContent),id+': preview has no unsupported instructions');
    assert(doc.querySelector('#rendered-preview').classList.contains('is-email-preview'),id+': email preview width');
    assert(doc.querySelector('#xsl-preview').textContent.replace(/\r\n/g,'\n').includes(source.slice(source.indexOf('<xsl:stylesheet')).trim().replace(/\r\n/g,'\n')),id+': unchanged export preserves supplied Alma XSL');
    if(id==='analytics-letter'){
+    assert(editor.querySelector('.delivery-protected-block[aria-label="Link to the report"]'),id+': template link has a readable name');
     const variant=new DOMParser().parseFromString(xml,'application/xml');variant.querySelector('report_deep_link').textContent='https://library.example.edu/analytics/report';
     const linked=new DOMParser().parseFromString(module.buildPreviewDocument(new XMLSerializer().serializeToString(variant),{emailBody:module.defaultEmailBody},source),'text/html');
     assert(linked.querySelector('a[href="https://library.example.edu/analytics/report"]'),id+': dynamic deep link renders when supplied');
@@ -48,12 +66,40 @@
     assert(preview.querySelectorAll('table.listing tr').length===2,id+': loan list includes heading and sample loan');
     assert(preview.querySelector('table.listing').textContent.includes("The Witch's Heart"),id+': loan data comes from the supplied sample structure');
    }
-   const editor=step.querySelector('.email-message-editor'),paragraph=doc.createElement('p');paragraph.textContent='EMAIL_EDIT_CHECK';editor.append(paragraph);editor.dispatchEvent(new win.Event('input',{bubbles:true}));const old=doc.querySelector('.letter-document-frame');doc.querySelector('#submit-button').click();
-   await wait(()=>doc.querySelector('.letter-document-frame')!==old&&doc.querySelector('.letter-document-frame')?.dataset.previewReady==='true',id+': edited preview');preview=doc.querySelector('.letter-document-frame').contentDocument;
+   back.click();
+   assert(visible(editor)&&!visible(copy),id+': back to editing restores the current editor');
+   const paragraph=doc.createElement('p');paragraph.textContent='EMAIL_EDIT_CHECK';editor.append(paragraph);
+   editor.focus();
+   const range=doc.createRange();range.selectNodeContents(editor);range.collapse(false);
+   win.getSelection().removeAllRanges();win.getSelection().addRange(range);fire(editor,'input');
+   const before=new Set(editor.querySelectorAll('.email-condition-section'));
+   const add=step.querySelector('[data-email-add-condition="if"]');
+   add.closest('details').open=true;
+   assert(visible(add),id+': can insert an IF with the sidebar');
+   add.click();
+   const rule=[...editor.querySelectorAll('.email-condition-section')].find(section=>!before.has(section));
+   assert(visible(rule),id+': inserted a visual condition');
+   const field=rule.querySelector('[data-email-edit-condition-field]');
+   change(field,'xml-notification_data-general_data-letter_name');
+   assert(field.value,id+': condition fields include the XML letter name');
+   change(rule.querySelector('[data-email-edit-condition-operator]'),'equals');
+   const value=rule.querySelector('[data-email-edit-condition-value]');
+   value.value=letter.selectedOptions[0].textContent.trim();fire(value,'input');
+   const body=rule.querySelector('[data-email-section-body]');
+   body.textContent='MATCHED_LETTER_CHECK';fire(body,'input');
+   preview=await openPreview(id);
    assert(doc.querySelector('#xsl-preview').textContent.includes('EMAIL_EDIT_CHECK')&&preview.body.textContent.includes('EMAIL_EDIT_CHECK'),id+': edits appear in code and preview');
+   assert(code.textContent.includes('MATCHED_LETTER_CHECK')&&preview.body.textContent.includes('MATCHED_LETTER_CHECK'),id+': visual IF matches the supplied XML in preview');
+   assert(!/data-email-|Show this section when|download_url_(local|saml|cas)/.test(code.textContent),id+': editing controls and delivery URLs stay out of exported XSL');
    if(id==='api-based-letter'){
     assert(doc.querySelector('#xsl-preview').textContent.includes('disable-output-escaping="yes"'),id+': editing preserves HTML message output');
     assert(!doc.querySelector('#xsl-preview').textContent.includes('The sending API supplies this message'),id+': editor guidance never enters the exported letter');
+   }
+   back.click();
+   assert(visible(editor)&&editor.textContent.includes('EMAIL_EDIT_CHECK')&&editor.contains(rule),id+': draft survives preview');
+   if(id==='analytics-letter'){
+    change(letter,'document-delivery-notification-letter');
+    assert(visible(signIn)&&signIn.required&&!signIn.value,'Document Delivery alone still requires the sign-in choice');
    }
    rows.push({letter:id,passed:true});output.textContent=JSON.stringify({completed:rows.length,checks:checks.length,rows},null,2);
   }

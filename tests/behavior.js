@@ -314,13 +314,6 @@ function validateForms() {
       assert.deepEqual(question, expected.questions[index], `${letterId} question ${index + 1} changed from the saved baseline`);
     });
     const expectedControls = expected.questions.flatMap((question) => question.controls);
-    if (letterId === 'document-delivery-notification-letter') {
-      // The letter-specific sidebar goes between the sign-in question and the
-      // shared editor in the source. It is moved into the editor at startup.
-      expectedControls.splice(1, 0, {
-        tag: 'button', attributes: {'data-email-insert':'download-link', type:'button'}, text:'Download link'
-      });
-    }
     assert.deepEqual(controls(questionTemplate[1]), expectedControls,
       `${letterId} has unexpected or reordered form controls`);
     assert.deepEqual(actual.previewButtons, expected.previewButtons, `${letterId} preview controls changed from the saved baseline`);
@@ -414,18 +407,35 @@ async function validateEmailBodyEditor(generator) {
   assert.equal(module.renderEmailBody('malformed JSON', validState), '', 'Unreadable editor state must not become raw markup');
 }
 
+function validateSimplifiedEmails(generator) {
+  for (const letterId of ['analytics-letter', 'api-based-letter', 'automatic-loans-renew-notice', 'document-delivery-notification-letter']) {
+    const isDelivery = letterId === 'document-delivery-notification-letter';
+    const module = generator.window.letterModules[letterId];
+    const markup = readQuestions(letterId);
+    const buttons = controls(markup).filter(control => control.tag === 'button');
+    const expectedTokens = [
+      'alma-logo', 'hosted-image', ...(isDelivery ? ['download-link'] : []), 'department-email', 'custom-link',
+      'barcode-item', 'barcode-external', 'barcode-internal',
+      'date-today-usa', 'date-today-europe', 'date-today-readable-usa', 'date-today-readable-europe'
+    ];
+    assert.deepEqual(buttons.map(button => button.attributes['data-email-insert']).filter(Boolean), expectedTokens,
+      letterId + ' offers the correct simplified insert options');
+    assert.deepEqual(buttons.map(button => button.attributes['data-email-add-condition']).filter(Boolean), ['if'],
+      letterId + ' offers only the visual IF builder');
+    if (!isDelivery) {
+      assert(!/deliverySignIn|download-link|sign-in method/i.test(markup), letterId + ' has no Document Delivery instructions');
+      assert.equal(module.validateState({emailBody:'[{"text":"Hello"}]'}), null, letterId + ' accepts a message without sign-in');
+      assert.deepEqual(plain(module.validateState({emailBody:'[]'})).fields, ['emailBody'], letterId + ' still requires a message');
+    }
+  }
+}
+
 function validateEmailMetadata(generator) {
   const letterType = 'document-delivery-notification-letter';
   const module = generator.window.letterModules[letterType];
   const markup = readQuestions(letterType);
-  const buttons = controls(markup).filter(control => control.attributes['data-email-insert']);
-  const expectedTokens = ['download-link', ...Object.keys(module.miscTokens), 'alma-logo', 'hosted-image', 'shipping-label', 'return-label', 'download-link-local', 'download-link-saml', 'download-link-cas', 'department-email', 'custom-link', 'barcode-item', 'barcode-external', 'barcode-internal', 'date-today-usa', 'date-today-europe', 'date-today-readable-usa', 'date-today-readable-europe'];
-  assert.deepEqual(buttons.map(button => button.attributes['data-email-insert']), expectedTokens,
-    'The delivery sidebar and shared editor template each supply their own inserts before mounting');
-  assert.deepEqual(controls(markup).map(control => control.attributes['data-email-add-condition']).filter(Boolean),
-    ['if'], 'Document Delivery offers a single visual condition builder');
-  for (const [method, label] of [['local','Local/LDAP Download Link'],['saml','SAML Download Link'],['cas','CAS Download Link']]) {
-    assert.equal(buttons.find(button=>button.attributes['data-email-insert']==='download-link-'+method).text,label);
+  // Older saved messages can still contain named method tokens.
+  for (const method of ['local','saml','cas']) {
     for (const loginMethod of ['local','saml','cas']) {
       const output=module.renderEmailBody(JSON.stringify([{token:'download-link-'+method}]),{loginMethod,downloadLinkText:'View Digital Item'});
       assert(output.includes('notification_data/download_url_'+method), 'Explicit link inserts always use their named authentication method');
@@ -507,18 +517,16 @@ function validateEmailMisc(generator) {
   const letterType = 'document-delivery-notification-letter';
   const module = generator.window.letterModules[letterType];
   const markup = readQuestions(letterType);
-  const misc = markup.match(/<div[^>]*aria-label="Insert misc\."[^>]*>([\s\S]*?)<\/div>/);
-  assert(misc, 'The email editor must group patron details under Insert misc.');
-  const buttons = controls(misc[1]);
+  const images = controls(markup).filter(button => ['alma-logo','hosted-image'].includes(button.attributes['data-email-insert']));
+  assert.deepEqual(images.map(button => button.text), ['Logo', 'Image'], 'The simplified editor keeps the logo and image inserts');
   const fields = {
     'patron-first-name': { label: 'Patron First Name', field: 'first_name' },
     'patron-last-name': { label: 'Patron Last Name', field: 'last_name' }
   };
   assert.deepEqual(Object.keys(module.miscTokens), Object.keys(fields),
-    'The miscellaneous insert options must include both patron name parts');
-  assert.deepEqual(buttons.map(button => button.text), [...Object.values(fields).map(value => value.label), 'Logo', 'Image', 'Shipping Label', 'Return Label'],
-    'Insert misc. offers patron names, images, and shipping/return labels');
+    'The starter supports both patron name parts');
   for (const [token, { label, field }] of Object.entries(fields)) {
+    assert.equal(module.miscTokens[token].label, label);
     const compiled = module.renderEmailBody(JSON.stringify([{ token }]), {});
     const primary = `notification_data/user_for_printing/${field}`;
     assert.equal(compiled, `<xsl:value-of select="${primary}"/>`,
@@ -720,7 +728,7 @@ function validateSharedEmailSetup() {
     return result;
   }
   const first=make('first'), second=make('second');
-  assert(first.step.hidden && second.step.hidden, 'Every email waits for setup submission');
+  assert(first.step.hidden && second.step.hidden, 'The unconfigured full editor waits for setup submission');
   first.choice.value='';
   assert(first.editor.handleFormSubmit().issue && first.step.hidden, 'A source choice is required');
   first.choice.value='no';
@@ -767,7 +775,7 @@ function validateReusableEmailEditor(generator) {
     assert(html.includes('aria-label="Insert dates"') && ['date-today-usa','date-today-europe','date-today-readable-usa','date-today-readable-europe'].every(token=>html.includes('data-email-insert="'+token+'"')), 'Every shared editor offers all four date formats');
     assert.equal(editor.previewFormat, 'email');
     assert.deepEqual(Array.from(editor.stateFields), ['emailBody']);
-    assert(html.includes('data-email-editor-step=') && /data-email-use-sources required/.test(html), 'Future letters inherit the required source question and hidden editor step');
+    assert(html.includes('data-email-editor-step=') && /data-email-use-sources required/.test(html), 'The full editor retains the source question and hidden editor step');
     assert.equal(editor.validateState({emailBody:editor.defaultEmailBody}), null);
     assert(!/deliverySignIn|loginMethod|downloadLinkText|download-link|Local \/ LDAP|SAML|CAS/.test(html),
       'General email editors must not include digital-delivery questions or download inserts');
@@ -939,6 +947,7 @@ async function run() {
   assert.equal(await generator.getTemplateText({letterType:'document-delivery-notification-letter'}), generator.addEditorAttribution(untouchedXsl), 'The final output path adds attribution while preserving the original stylesheet and formatting');
   delivery.getUnchangedTemplate = originalGetter;
   await validateEmailBodyEditor(generator);
+  validateSimplifiedEmails(generator);
   validateEmailMetadata(generator);
   validateEmailMisc(generator);
   await validateDownloadLinkText(generator);
