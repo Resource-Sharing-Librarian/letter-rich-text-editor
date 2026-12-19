@@ -2,14 +2,17 @@
 <link rel="stylesheet" href="../styles.css">
 <h1>Upload editor checks</h1><pre id="result">Running…</pre>
 <form id="workspace"><select name="letterType"><option value="upload-xsl-xml">Upload XSL and XML</option></select><div id="questions"></div><button id="submit-button" type="button">Submit</button></form>
-<script src="../shared/email-editor.js"></script><script src="../letters/upload-xsl-xml/letter-module.js"></script>
 <script>
 (async()=>{
   let checks=0;
   const assert=(value,message)=>{if(!value)throw new Error(message);checks++;};
   try {
+    // Match the app's cache busting when GitHub Pages publishes a new version.
+    const version=Date.now();
+    await import('../shared/email-editor.js?v='+version);
+    await import('../letters/upload-xsl-xml/letter-module.js?v='+version);
     const module=window.letterModules['upload-xsl-xml'];
-    const read=async file=>{const result=await fetch(new URL(file,new URL('../',location.href)),{cache:'no-store'});if(!result.ok)throw new Error(file);return result.text();};
+    const read=async file=>{const result=await fetch(new URL(file+'?v='+version,new URL('../',location.href)),{cache:'no-store'});if(!result.ok)throw new Error(file);return result.text();};
     await module.prepareEditorAssets({loadText:read,templateFile:module.definition.templateFile,sampleFile:module.previewSamples['uploaded-xml'].file});
     const mount=document.getElementById('questions');
     mount.innerHTML=module.composeQuestions(await read('./letters/upload-xsl-xml/questions.html'),await read('./shared/email-editor.html')).replace('<template data-letter-questions>','').replace('</template>','');
